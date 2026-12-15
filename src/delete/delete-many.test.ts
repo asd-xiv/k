@@ -7,7 +7,7 @@ import type { K } from "../build-k.ts"
 import { KError } from "../k-error.ts"
 import { messagesModel } from "#test-utils/models.ts"
 import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import { IS_POSTGRES, buildKnex, setupSchema } from "#test-utils/setup.ts"
 
 let knex: Knex
 let k: K
@@ -68,8 +68,11 @@ describe("deleteMany — batched mode", () => {
     assert.equal(remaining.length, 1) // only m4
   })
 
-  test("given [batch error without handler] should [throw KError]", async () => {
-    await knex.raw(`
+  test(
+    "given [batch error without handler] should [throw KError]",
+    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
+    async () => {
+      await knex.raw(`
       CREATE TRIGGER prevent_delete_messages
       BEFORE DELETE ON messages
       BEGIN
@@ -77,22 +80,26 @@ describe("deleteMany — batched mode", () => {
       END
     `)
 
-    await assert.rejects(
-      () =>
-        k.deleteMany(messagesModel, {
-          where: { id: "m4" },
-          batchSize: 1,
-        }),
-      (error: unknown) => {
-        assert.ok(error instanceof KError)
+      await assert.rejects(
+        () =>
+          k.deleteMany(messagesModel, {
+            where: { id: "m4" },
+            batchSize: 1,
+          }),
+        (error: unknown) => {
+          assert.ok(error instanceof KError)
 
-        return true
-      }
-    )
-  })
+          return true
+        }
+      )
+    }
+  )
 
-  test("given [batch error with handler] should [call handler and continue]", async () => {
-    await knex.raw(`
+  test(
+    "given [batch error with handler] should [call handler and continue]",
+    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
+    async () => {
+      await knex.raw(`
       CREATE TRIGGER prevent_delete_messages
       BEFORE DELETE ON messages
       BEGIN
@@ -100,17 +107,18 @@ describe("deleteMany — batched mode", () => {
       END
     `)
 
-    const errors: KError[] = []
-    const total = await k.deleteMany(messagesModel, {
-      where: { id: "m4" },
-      batchSize: 1,
-      onBatchError: error => {
-        errors.push(error)
-      },
-    })
+      const errors: KError[] = []
+      const total = await k.deleteMany(messagesModel, {
+        where: { id: "m4" },
+        batchSize: 1,
+        onBatchError: error => {
+          errors.push(error)
+        },
+      })
 
-    assert.equal(errors.length, 1)
-    assert.ok(errors[0] instanceof KError)
-    assert.equal(total, 0)
-  })
+      assert.equal(errors.length, 1)
+      assert.ok(errors[0] instanceof KError)
+      assert.equal(total, 0)
+    }
+  )
 })

@@ -59,3 +59,18 @@ jobs:
 
       - name: Run unit tests with coverage
         run: npm run coverage
+
+  # The unit tests run on in-memory SQLite. Run them again on the Postgres of
+  # .docker/k-test-pg.yml, since a dialect differs in what it returns, eg. a
+  # jsonb column comes back parsed. The script starts the container
+  integration-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup node_modules
+        uses: asd-xiv/github-actions/setup-node-modules@v1
+
+      - name: Run the tests on Postgres
+        run: npm run integration-test

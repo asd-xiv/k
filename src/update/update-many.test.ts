@@ -7,7 +7,7 @@ import type { K } from "../build-k.ts"
 import { KError } from "../k-error.ts"
 import { usersModel } from "#test-utils/models.ts"
 import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import { IS_POSTGRES, buildKnex, setupSchema } from "#test-utils/setup.ts"
 
 let knex: Knex
 let k: K
@@ -72,9 +72,12 @@ describe("updateMany - batched mode", () => {
     }
   })
 
-  test("given [batch error without handler] should [throw KError]", async () => {
-    // Install a trigger that aborts any UPDATE on users
-    await knex.raw(`
+  test(
+    "given [batch error without handler] should [throw KError]",
+    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
+    async () => {
+      // Install a trigger that aborts any UPDATE on users
+      await knex.raw(`
       CREATE TRIGGER prevent_update
       BEFORE UPDATE ON users
       BEGIN
@@ -82,25 +85,29 @@ describe("updateMany - batched mode", () => {
       END
     `)
 
-    // Charlie (u3, viewer) is still unmodified — trigger will abort the batch update
-    await assert.rejects(
-      () =>
-        k.updateMany(usersModel, {
-          where: { role: "viewer" },
-          data: { role: "member" },
-          batchSize: 1,
-        }),
-      (error: unknown) => {
-        assert.ok(error instanceof KError)
+      // Charlie (u3, viewer) is still unmodified — trigger will abort the batch update
+      await assert.rejects(
+        () =>
+          k.updateMany(usersModel, {
+            where: { role: "viewer" },
+            data: { role: "member" },
+            batchSize: 1,
+          }),
+        (error: unknown) => {
+          assert.ok(error instanceof KError)
 
-        return true
-      }
-    )
-  })
+          return true
+        }
+      )
+    }
+  )
 
-  test("given [batch error with handler] should [call handler and continue]", async () => {
-    // Install a trigger that aborts any UPDATE on users
-    await knex.raw(`
+  test(
+    "given [batch error with handler] should [call handler and continue]",
+    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
+    async () => {
+      // Install a trigger that aborts any UPDATE on users
+      await knex.raw(`
       CREATE TRIGGER prevent_update
       BEFORE UPDATE ON users
       BEGIN
@@ -108,18 +115,19 @@ describe("updateMany - batched mode", () => {
       END
     `)
 
-    const errors: KError[] = []
-    const updated = await k.updateMany(usersModel, {
-      where: { role: "viewer" },
-      data: { role: "member" },
-      batchSize: 1,
-      onBatchError: error => {
-        errors.push(error)
-      },
-    })
+      const errors: KError[] = []
+      const updated = await k.updateMany(usersModel, {
+        where: { role: "viewer" },
+        data: { role: "member" },
+        batchSize: 1,
+        onBatchError: error => {
+          errors.push(error)
+        },
+      })
 
-    assert.equal(errors.length, 1)
-    assert.ok(errors[0] instanceof KError)
-    assert.deepEqual(updated, [])
-  })
+      assert.equal(errors.length, 1)
+      assert.ok(errors[0] instanceof KError)
+      assert.deepEqual(updated, [])
+    }
+  )
 })

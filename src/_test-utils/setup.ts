@@ -8,14 +8,44 @@ import {
   usersModel,
 } from "./models.ts"
 
-const buildKnex = (): Knex =>
-  _buildKnex({
-    client: "better-sqlite3",
-    connection: { filename: ":memory:" },
-    useNullAsDefault: true,
-  })
+// The `integration-test` script sets it. Not `DATABASE_URL`, since the tests
+// drop tables, and a `DATABASE_URL` set for another project would point them
+// at that project's database
+const TEST_DB_URL = process.env["K_TEST_DB_URL"]
 
+/** Whether the tests run on the Postgres of `.docker/k-test-pg.yml` */
+const IS_POSTGRES = TEST_DB_URL !== undefined
+
+/**
+ * Connect to the Postgres at `K_TEST_DB_URL`, else to an in-memory SQLite
+ */
+const buildKnex = (): Knex =>
+  TEST_DB_URL === undefined
+    ? _buildKnex({
+        client: "better-sqlite3",
+        connection: { filename: ":memory:" },
+        useNullAsDefault: true,
+      })
+    : _buildKnex({ client: "pg", connection: TEST_DB_URL })
+
+// Children first, so no foreign key blocks a drop
+const TABLES_BY_DROP_ORDER = [
+  messagesModel.table,
+  conversationParticipantsModel.table,
+  categoriesModel.table,
+  conversationsModel.table,
+  usersModel.table,
+]
+
+/**
+ * Create the fixture tables. Drop them first, since every test file creates
+ * them, and a Postgres keeps them between files
+ */
 const setupSchema = async (knex: Knex) => {
+  for (const table of TABLES_BY_DROP_ORDER) {
+    await knex.schema.dropTableIfExists(table)
+  }
+
   await knex.schema.createTable(usersModel.table, table => {
     table.string("id").primary()
     table.string("name").notNullable()
@@ -51,4 +81,4 @@ const setupSchema = async (knex: Knex) => {
   })
 }
 
-export { buildKnex, setupSchema }
+export { IS_POSTGRES, buildKnex, setupSchema }

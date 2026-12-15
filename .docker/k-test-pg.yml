@@ -1,0 +1,23 @@
+# A throwaway Postgres for the integration tests, on the version the first
+# consumer runs. It keeps its data in memory, so `npm run stop:db` deletes it
+name: asd14-k
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_PASSWORD: k
+    ports:
+      # 5432 and 5433 are often taken by other projects' databases
+      - "127.0.0.1:5434:5432"
+    tmpfs:
+      # The image keeps each major version's data in its own folder, eg. 19/docker
+      - /var/lib/postgresql
+    healthcheck:
+      # Over TCP, since the image first starts a server on the socket only, to
+      # run its init scripts, and a socket check reports that one ready
+      test:
+        ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
