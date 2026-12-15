@@ -1,5 +1,5 @@
 import type { Knex } from "knex"
-import type { Model } from "../../src/types.js"
+import type { Model } from "../../src/types.ts"
 
 // ─── Entity type ────────────────────────────────────────────────────
 

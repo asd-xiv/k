@@ -1,12 +1,12 @@
+import type { Knex } from "knex"
+import { expect, test, describe } from "tstyche"
+import { buildK } from "../build-k.ts"
+import type { User, Message, Conversation } from "#test-utils/models.ts"
 import {
   usersModel,
   messagesModel,
   conversationsModel,
-} from "@test-utils/models.js"
-import type { User, Message, Conversation } from "@test-utils/models.js"
-import type { Knex } from "knex"
-import { expect, test, describe } from "tstyche"
-import { buildK } from "../build-k.js"
+} from "#test-utils/models.ts"
 
 const k = buildK({ db: {} as unknown as Knex })
 

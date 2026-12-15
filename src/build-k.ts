@@ -1,16 +1,16 @@
 import type { Knex } from "knex"
 
-import { count } from "./count/count.js"
-import { exists } from "./count/exists.js"
-import { createMany } from "./create/create-many.js"
-import { create } from "./create/create.js"
-import { deleteMany } from "./delete/delete-many.js"
-import { deleteOne } from "./delete/delete-one.js"
-import { findMany } from "./find/find-many.js"
-import { findOne } from "./find/find-one.js"
-import { getOne } from "./find/get-one.js"
-import { updateMany } from "./update/update-many.js"
-import { updateOne } from "./update/update-one.js"
+import { count } from "./count/count.ts"
+import { exists } from "./count/exists.ts"
+import { createMany } from "./create/create-many.ts"
+import { create } from "./create/create.ts"
+import { deleteMany } from "./delete/delete-many.ts"
+import { deleteOne } from "./delete/delete-one.ts"
+import { findMany } from "./find/find-many.ts"
+import { findOne } from "./find/find-one.ts"
+import { getOne } from "./find/get-one.ts"
+import { updateMany } from "./update/update-many.ts"
+import { updateOne } from "./update/update-one.ts"
 
 type KConfig = {
   db: Knex

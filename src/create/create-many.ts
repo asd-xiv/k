@@ -1,9 +1,9 @@
 import { splitInGroupsOf } from "@asd14/m"
 import type { Knex } from "knex"
 
-import type { KConfig } from "../build-k.js"
-import { KError } from "../k-error.js"
-import type { Model } from "../types.js"
+import type { KConfig } from "../build-k.ts"
+import { KError } from "../k-error.ts"
+import type { Model } from "../types.ts"
 
 type CreateManyOptions<T extends Record<string, unknown>> = {
   data: Partial<T>[]

@@ -1,6 +1,6 @@
 import { expect, test, describe } from "tstyche"
 
-import type { Model } from "./types.js"
+import type { Model } from "./types.ts"
 
 type User = {
   id: string

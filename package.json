@@ -1,4 +1,5 @@
 {
+  "$schema": "https://json.schemastore.org/package.json",
   "name": "@asd14/k",
   "version": "0.1.0",
   "description": "Syntax sugar over knex DB query builder.",
@@ -7,6 +8,13 @@
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "nx": {
+    "projectType": "library",
+    "tags": [
+      "type:library",
+      "target:node"
+    ]
   },
   "repository": {
     "type": "git",
@@ -19,71 +27,91 @@
     "name": "Andrei Dumitrescu",
     "url": "https://github.com/andreidmt"
   },
-  "files": [
-    "/dist",
-    "SKILL.md"
+  "keywords": [
+    "knex",
+    "query-builder",
+    "sql",
+    "typescript"
   ],
-  "nx": {
-    "projectType": "library",
-    "tags": [
-      "type:library",
-      "target:node"
-    ]
-  },
   "type": "module",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "default": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#utils/*.ts": {
+      "development": "./src/utils/*.ts",
+      "default": "./dist/src/utils/*.js"
+    },
+    "#test-utils/*.ts": "./src/_test-utils/*.ts"
+  },
+  "files": [
+    "dist/src"
+  ],
   "scripts": {
+    "----UTIL": "",
+    "prepare": "git config --local core.hooksPath .githook",
+    "update": "ncu --interactive",
+    "postupdate": "npm audit fix",
+    "format": "prettier --write --prose-wrap=always . && eslint --fix src",
     "----BUNDLE": "",
-    "build:code": "swc src -d dist --ignore '**/*.test.ts' --strip-leading-paths",
+    "build:code": "swc src -d 'dist' --ignore '**/*.test.ts,**/*.tst.ts,**/_test-utils/**'",
     "build:types": "tsc --declaration --emitDeclarationOnly --project ./.tsconfig/code.json",
-    "prebuild": "rm -rf dist/* node_modules/.tmp/*.tsbuildinfo",
+    "prebuild": "rm -rf dist/* node_modules/.tmp/tsconfig.*.tsbuildinfo",
     "build": "npm run build:code && npm run build:types",
     "----LINT": "",
     "lint": "eslint --quiet .",
     "typecheck:code": "tsc --noEmit --project ./.tsconfig/code.json",
+    "typecheck:config": "tsc --noEmit --project ./.tsconfig/config.json",
     "typecheck:tests": "tsc --noEmit --project ./.tsconfig/tests.json",
-    "typecheck:other": "tsc --noEmit --project ./.tsconfig/other.json",
-    "typecheck": "npm run typecheck:code && npm run typecheck:tests && npm run typecheck:other",
+    "typecheck:examples": "tsc --noEmit --project ./.tsconfig/examples.json",
+    "typecheck": "npm run typecheck:code && npm run typecheck:config && npm run typecheck:tests && npm run typecheck:examples",
     "----TEST": "",
-    "unit-test": "TSX_TSCONFIG_PATH=.tsconfig/code.json node --import tsx --test 'src/**/*.test.ts'",
+    "unit-test": "node --conditions=development --test 'src/**/*.test.ts'",
     "type-test": "tstyche",
-    "coverage": "c8 --100 --exclude='src/**/*.test.ts' npm run unit-test",
+    "tdd": "nodemon --watch src --exec 'npm run unit-test && npm run type-test'",
+    "coverage": "c8 --100 --exclude='src/**/*.test.ts' --exclude='src/_test-utils/**' npm run unit-test",
     "----PUBLISH": "",
     "release": "semantic-release"
   },
+  "dependencies": {
+    "@asd14/m": "^14.3.0"
+  },
   "devDependencies": {
-    "@asd14/eslint-config": "^18.0.0",
+    "@asd14/eslint-config": "^18.1.0",
     "@asd14/eslint-plugin": "^4.0.0",
-    "@asd14/m": "^14.3.0",
-    "@asd14/prettier-config": "^1.7.0",
+    "@asd14/prettier-config": "^1.9.0",
+    "@asd14/release-config": "^1.1.0",
     "@asd14/ts-config": "^3.2.0",
     "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0",
-    "@semantic-release/git": "^11.0.1",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.30",
+    "@types/node": "^26.6.12",
     "better-sqlite3": "^13.2.0",
     "c8": "^12.0.0",
-    "conventional-changelog-conventionalcommits": "^10.4.1",
     "eslint": "^9.39.5",
     "knex": "^3.3.0",
-    "tstyche": "^7.2.5",
+    "nodemon": "^3.1.14",
+    "npm-check-updates": "^23.1.1",
     "prettier": "^3.10.2",
     "semantic-release": "^26.0.2",
-    "tsx": "^4.23.15",
+    "tstyche": "^8.0.0-rc.0",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "knex": "^3"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "^26.13.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.13.0",
+      "onFail": "warn"
+    }
   }
 }

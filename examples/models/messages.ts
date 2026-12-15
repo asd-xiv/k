@@ -1,8 +1,8 @@
 import type { Knex } from "knex"
 
-import type { Conversation } from "./conversations.js"
-import type { User } from "./users.js"
-import type { Model } from "../../src/types.js"
+import type { Conversation } from "./conversations.ts"
+import type { User } from "./users.ts"
+import type { Model } from "../../src/types.ts"
 
 // ─── Entity type ────────────────────────────────────────────────────
 

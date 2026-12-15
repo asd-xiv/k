@@ -1,14 +1,14 @@
 import type { PlainObject } from "@asd14/m/types"
-import type { KConfig } from "../build-k.js"
-import { findMany } from "./find-many.js"
-import type { BaseFindOptions, IncludeValue } from "./find.types.js"
+import type { KConfig } from "../build-k.ts"
+import { findMany } from "./find-many.ts"
+import type { BaseFindOptions, IncludeValue } from "./find.types.ts"
 import type {
   FindResult,
   Model,
   ModelDBShape,
   ModelHasOne,
   ModelHasMany,
-} from "../types.js"
+} from "../types.ts"
 
 /**
  * Find a single record by criteria.
@@ -41,14 +41,14 @@ const findOne = (config: KConfig) => {
     options: BaseFindOptions<T, F, I>
   ): Promise<FindResult<T, HO, HM, F, I> | undefined> => {
     const results = await boundFindMany(model, {
-      fields: options.fields as unknown as (keyof T & string)[],
+      fields: options.fields,
       where: options.where,
-      includes: options.includes as unknown as Record<string, IncludeValue>,
+      includes: options.includes,
       trx: options.trx,
       limit: 1,
     })
 
-    return results[0] as FindResult<T, HO, HM, F, I> | undefined
+    return results[0]
   }
 }
 

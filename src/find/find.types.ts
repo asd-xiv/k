@@ -1,5 +1,5 @@
 import type { Knex } from "knex"
-import type { WhereClause } from "../types.js"
+import type { WhereClause } from "../types.ts"
 
 // ─── Include value shapes ─────────────────────────────────────────────
 

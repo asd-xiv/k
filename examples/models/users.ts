@@ -1,9 +1,9 @@
 import type { Knex } from "knex"
 
-import type { Message } from "./messages.js"
-import type { Role } from "./roles.js"
-import type { UsersRoles } from "./users-roles.js"
-import type { Model } from "../../src/types.js"
+import type { Message } from "./messages.ts"
+import type { Role } from "./roles.ts"
+import type { UsersRoles } from "./users-roles.ts"
+import type { Model } from "../../src/types.ts"
 
 // ─── Entity type ────────────────────────────────────────────────────
 

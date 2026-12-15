@@ -6,7 +6,7 @@ import {
   conversationsModel,
   messagesModel,
   usersModel,
-} from "./models.js"
+} from "./models.ts"
 
 const buildKnex = (): Knex =>
   _buildKnex({

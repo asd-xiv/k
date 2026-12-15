@@ -9,10 +9,10 @@
  */
 
 import buildKnex from "knex"
-import { buildK } from "../src/build-k.js"
-import { conversationsModel } from "./models/conversations.js"
-import { messagesModel } from "./models/messages.js"
-import { usersModel } from "./models/users.js"
+import { buildK } from "../src/build-k.ts"
+import { conversationsModel } from "./models/conversations.ts"
+import { messagesModel } from "./models/messages.ts"
+import { usersModel } from "./models/users.ts"
 
 const knex = buildKnex({
   client: "better-sqlite3",

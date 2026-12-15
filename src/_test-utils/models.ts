@@ -1,4 +1,4 @@
-import type { Model } from "../types.js"
+import type { Model } from "../types.ts"
 
 type Category = {
   id: string

@@ -2,10 +2,8 @@ import { distinct, groupBy, keys, map, pick, unite } from "@asd14/m"
 
 import type { PlainObject } from "@asd14/m/types"
 import type { Knex } from "knex"
-import { applyWhere, applyWhereExists } from "../_utils/build-query.js"
-import type { RuntimeModel, RuntimeRelation } from "../_utils/build-query.js"
-import type { KConfig } from "../build-k.js"
-import { KValidationError } from "../k-error.js"
+import type { KConfig } from "../build-k.ts"
+import { KValidationError } from "../k-error.ts"
 import type {
   Model,
   ModelDBShape,
@@ -13,9 +11,11 @@ import type {
   ModelHasMany,
   FindResult,
   WhereClause,
-} from "../types.js"
-import { checkQueryInclude, includeFields } from "./find.types.js"
-import type { IncludeValue } from "./find.types.js"
+} from "../types.ts"
+import { checkQueryInclude, includeFields } from "./find.types.ts"
+import type { IncludeValue } from "./find.types.ts"
+import type { RuntimeModel, RuntimeRelation } from "#utils/build-query.ts"
+import { applyWhere, applyWhereExists } from "#utils/build-query.ts"
 
 // ─── Options ─────────────────────────────────────────────────────────
 
@@ -176,7 +176,7 @@ const findMany =
 
     // -- 3. No includes → run and return
     if (includeEntries.length === 0) {
-      return (await mainQuery) as unknown as T[]
+      return await mainQuery
     }
 
     // -- 4. Run main query, then include queries in parallel

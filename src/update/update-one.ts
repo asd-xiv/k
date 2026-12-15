@@ -1,8 +1,8 @@
 import type { Knex } from "knex"
 
-import type { KConfig } from "../build-k.js"
-import { KNotFoundError } from "../k-error.js"
-import type { Model } from "../types.js"
+import type { KConfig } from "../build-k.ts"
+import { KNotFoundError } from "../k-error.ts"
+import type { Model } from "../types.ts"
 
 type UpdateOneOptions<T extends Record<string, unknown>> = {
   id: string

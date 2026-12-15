@@ -1,10 +1,10 @@
 import { splitInGroupsOf } from "@asd14/m"
 import type { Knex } from "knex"
 
-import { applyWhere } from "../_utils/build-query.js"
-import type { KConfig } from "../build-k.js"
-import { KError } from "../k-error.js"
-import type { Model, WhereClause } from "../types.js"
+import type { KConfig } from "../build-k.ts"
+import { KError } from "../k-error.ts"
+import type { Model, WhereClause } from "../types.ts"
+import { applyWhere } from "#utils/build-query.ts"
 
 type UpdateManyOptions<T extends Record<string, unknown>> = {
   where: WhereClause<T>

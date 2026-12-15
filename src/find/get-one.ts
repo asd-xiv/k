@@ -1,15 +1,15 @@
 import type { PlainObject } from "@asd14/m/types"
-import type { KConfig } from "../build-k.js"
-import { findOne } from "./find-one.js"
-import { KNotFoundError } from "../k-error.js"
-import type { BaseFindOptions, IncludeValue } from "./find.types.js"
+import type { KConfig } from "../build-k.ts"
+import { findOne } from "./find-one.ts"
+import { KNotFoundError } from "../k-error.ts"
+import type { BaseFindOptions, IncludeValue } from "./find.types.ts"
 import type {
   FindResult,
   Model,
   ModelDBShape,
   ModelHasOne,
   ModelHasMany,
-} from "../types.js"
+} from "../types.ts"
 
 /**
  * Get a single record by criteria. Throws if not found.
@@ -44,10 +44,7 @@ const getOne = (config: KConfig) => {
     model: M,
     options: BaseFindOptions<T, F, I>
   ): Promise<FindResult<T, HO, HM, F, I>> => {
-    const result = await boundFindOne(
-      model,
-      options as unknown as BaseFindOptions<T, F, I>
-    )
+    const result = await boundFindOne(model, options)
 
     if (!result) {
       throw new KNotFoundError(

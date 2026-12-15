@@ -1,8 +1,8 @@
 import { isPlainObject } from "@asd14/m"
 
 import type { Knex } from "knex"
-import { KValidationError } from "../k-error.js"
-import type { WhereOperator } from "../types.js"
+import { KValidationError } from "../k-error.ts"
+import type { WhereOperator } from "../types.ts"
 
 // ─── Runtime model types ──────────────────────────────────────────────
 //

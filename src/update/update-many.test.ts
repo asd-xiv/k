@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import { describe, test, beforeEach, afterEach } from "node:test"
 
-import { usersModel } from "@test-utils/models.js"
-import { seedData } from "@test-utils/seed.js"
-import { buildKnex, setupSchema } from "@test-utils/setup.js"
 import type { Knex } from "knex"
-import { buildK } from "../build-k.js"
-import type { K } from "../build-k.js"
-import { KError } from "../k-error.js"
+import { buildK } from "../build-k.ts"
+import type { K } from "../build-k.ts"
+import { KError } from "../k-error.ts"
+import { usersModel } from "#test-utils/models.ts"
+import { seedData } from "#test-utils/seed.ts"
+import { buildKnex, setupSchema } from "#test-utils/setup.ts"
 
 let knex: Knex
 let k: K

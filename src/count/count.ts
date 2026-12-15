@@ -1,9 +1,9 @@
 import type { Knex } from "knex"
 
-import { applyWhere, applyWhereExists } from "../_utils/build-query.js"
-import type { RuntimeModel } from "../_utils/build-query.js"
-import type { KConfig } from "../build-k.js"
-import type { Model, WhereClause } from "../types.js"
+import type { KConfig } from "../build-k.ts"
+import type { Model, WhereClause } from "../types.ts"
+import { applyWhere, applyWhereExists } from "#utils/build-query.ts"
+import type { RuntimeModel } from "#utils/build-query.ts"
 
 type CountOptions<T> = {
   where?: WhereClause<NoInfer<T>>
