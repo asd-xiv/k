@@ -99,6 +99,12 @@ Install `better-sqlite3` in place of `pg` for SQLite.
 > [!IMPORTANT]\
 > `@asd14/k` needs Node 26.13 or later and knex 3
 
+Add the use-asd14-k skill to a coding agent:
+
+```sh
+npx skills add asd-xiv/k/.ai
+```
+
 ## Quick Start
 
 1. **Declare the rows of each table**
@@ -807,6 +813,7 @@ await k.updateOne("tags", { where: { slug: "bug" }, data: { name: "Bugs" } })
 
 ```text
 k/
+├── .ai/skills/        # the use-asd14-k skill
 ├── .docker/           # the Postgres of the integration tests
 ├── examples/          # the todos of this README, one folder per feature
 └── src/

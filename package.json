@@ -42,7 +42,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/**/*.md",
+    ".ai/skills"
   ],
   "scripts": {
     "----UTIL": "",
