@@ -43,7 +43,7 @@
   },
   "imports": {
     "#utils/*.ts": {
-      "development": "./src/utils/*.ts",
+      "@asd14/k/source": "./src/utils/*.ts",
       "default": "./dist/src/utils/*.js"
     },
     "#test-utils/*.ts": "./src/_test-utils/*.ts"
@@ -70,11 +70,11 @@
     "typecheck:examples": "tsc --noEmit --project ./.tsconfig/examples.json",
     "typecheck": "npm run typecheck:code && npm run typecheck:config && npm run typecheck:tests && npm run typecheck:examples",
     "----TEST": "",
-    "unit-test": "node --conditions=development --test 'src/**/*.test.ts'",
+    "unit-test": "node --conditions=@asd14/k/source --test 'src/**/*.test.ts'",
     "start:db": "docker compose --file .docker/k-test-pg.yml up --detach --wait",
     "stop:db": "docker compose --file .docker/k-test-pg.yml down",
     "preintegration-test": "npm run start:db",
-    "integration-test": "K_TEST_DB_URL=postgres://postgres:k@127.0.0.1:5434/postgres node --conditions=development --test --test-concurrency=1 'src/**/*.test.ts'",
+    "integration-test": "K_TEST_DB_URL=postgres://postgres:k@127.0.0.1:5434/postgres node --conditions=@asd14/k/source --test --test-concurrency=1 'src/**/*.test.ts'",
     "type-test": "tstyche",
     "tdd": "nodemon --watch src --exec 'npm run unit-test && npm run type-test'",
     "coverage": "c8 --100 --exclude='src/**/*.test.ts' --exclude='src/_test-utils/**' npm run unit-test",

@@ -4,8 +4,10 @@
   "compilerOptions": {
     "rootDir": "../",
     // Resolve the `#utils/*` imports of package.json to src/, as the tests
-    // do with `node --conditions=development`
-    "customConditions": ["development"],
+    // do with `node --conditions=@asd14/k/source`. A condition of k's own,
+    // since a bundler turns on `development` by default, eg. Vite and Vitest,
+    // and the package does not publish src/
+    "customConditions": ["@asd14/k/source"],
     // Node 26 runs the .ts files as they are, by stripping the types. It
     // fails on syntax it cannot strip, eg. an enum
     "erasableSyntaxOnly": true,
