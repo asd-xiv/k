@@ -18,6 +18,8 @@ const config = {
   rules: {
     // The parts outside `src/`
     "scope-enum": [
+      // commitlint types a severity as an enum, and its docs write a number
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
       2,
       "always",
       [...FOLDER_SCOPES, "types", "readme", "examples"],
