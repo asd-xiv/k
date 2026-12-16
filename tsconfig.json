@@ -3,9 +3,9 @@
   "files": [],
   "references": [
     { "path": "./.tsconfig/code.json" },
-    { "path": "./.tsconfig/config.json" },
-    { "path": "./.tsconfig/examples.json" },
+    { "path": "./.tsconfig/tstyche.json" },
     { "path": "./.tsconfig/tests.json" },
-    { "path": "./.tsconfig/tstyche.json" }
+    { "path": "./.tsconfig/examples.json" },
+    { "path": "./.tsconfig/other.json" }
   ]
 }

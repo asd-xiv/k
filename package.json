@@ -30,19 +30,19 @@
   "exports": {
     ".": {
       "@asd14/k/source": "./src/index.ts",
-      "types": "./dist/src/index.d.ts",
-      "default": "./dist/src/index.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },
   "imports": {
     "#self/*.ts": {
       "@asd14/k/source": "./src/*.ts",
-      "default": "./dist/src/*.js"
+      "default": "./dist/*.js"
     }
   },
   "files": [
-    "dist/src"
+    "dist"
   ],
   "scripts": {
     "----UTIL": "",
@@ -51,17 +51,17 @@
     "postupdate": "npm audit fix",
     "format": "prettier --write --prose-wrap=always . && eslint --fix src",
     "----BUNDLE": "",
-    "build:code": "swc src -d 'dist' --ignore '**/*.test.ts,**/*.tst.ts,**/_test-utils/**'",
+    "build:code": "swc src -d dist --strip-leading-paths",
     "build:types": "tsc --declaration --emitDeclarationOnly --project ./.tsconfig/code.json",
     "prebuild": "rm -rf dist/* node_modules/.tmp/tsconfig.*.tsbuildinfo",
     "build": "npm run build:code && npm run build:types",
     "----LINT": "",
     "lint": "eslint --quiet .",
     "typecheck:code": "tsc --noEmit --project ./.tsconfig/code.json",
-    "typecheck:config": "tsc --noEmit --project ./.tsconfig/config.json",
+    "typecheck:other": "tsc --noEmit --project ./.tsconfig/other.json",
     "typecheck:tests": "tsc --noEmit --project ./.tsconfig/tests.json",
     "typecheck:examples": "tsc --noEmit --project ./.tsconfig/examples.json",
-    "typecheck": "npm run typecheck:code && npm run typecheck:config && npm run typecheck:tests && npm run typecheck:examples",
+    "typecheck": "npm run typecheck:code && npm run typecheck:tests && npm run typecheck:examples && npm run typecheck:other",
     "----TEST": "",
     "unit-test": "node --conditions=@asd14/k/source --test 'src/**/*.test.ts'",
     "start:db": "docker compose --file .docker/k-test-pg.yml up --detach --wait",

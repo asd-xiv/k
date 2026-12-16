@@ -1,13 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "@asd14/ts-config/targets/node",
+  "extends": "./base.json",
   "compilerOptions": {
-    "rootDir": "../",
-    // Resolve `@asd14/k` and its `#self/*` imports to src/, as the tests do
-    // with `node --conditions=@asd14/k/source`. A condition of k's own, since
-    // a bundler turns on `development` by default, eg. Vite and Vitest, and
-    // the package does not publish src/
-    "customConditions": ["@asd14/k/source"],
     "noEmit": true,
     "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.examples.tsbuildinfo"
   },
