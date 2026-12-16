@@ -74,7 +74,12 @@ type K<M extends Models> = {
    * commits when the callback resolves, and rolls back when it throws. A
    * `k.transaction` inside one runs in a savepoint
    */
-  readonly transaction: <V>(callback: (k: K<M>) => Promise<V>) => Promise<V>
+  // Ensure TypeScript types the callback's `k` once. With
+  // `<V>(callback: (k: K<M>) => Promise<V>)`, it builds the type of `K` again
+  // for each call, eg. 11,000 type instantiations more, for a lag in the editor
+  readonly transaction: <C extends (k: K<M>) => Promise<unknown>>(
+    callback: C
+  ) => ReturnType<C>
 }
 
 const bindK = <M extends Models>(context: Context): K<M> => ({
@@ -91,8 +96,12 @@ const bindK = <M extends Models>(context: Context): K<M> => ({
   updateMany: bindUpdateMany<M>(context),
   deleteOne: bindDeleteOne<M>(context),
   deleteMany: bindDeleteMany<M>(context),
-  transaction: async callback =>
-    context.db.transaction(trx => callback(bindK<M>({ ...context, db: trx }))),
+  // knex resolves to the value the callback resolves to, which TypeScript
+  // cannot follow
+  transaction: <C extends (k: K<M>) => Promise<unknown>>(callback: C) =>
+    context.db.transaction(trx =>
+      callback(bindK<M>({ ...context, db: trx }))
+    ) as ReturnType<C>,
 })
 
 /**
