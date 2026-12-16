@@ -1,0 +1,115 @@
+# Usage Flow
+
+```ts
+import knex from "knex"
+import type { Knex } from "knex"
+import { buildK } from "@asd14/k"
+import type { Models } from "@asd14/k"
+
+type User = { id: number; name: string }
+type Todo = { id: number; owner_id: number; title: string; status: "open" | "done" }
+type Comment = { id: number; todo_id: number; author_id: number; body: string }
+
+declare module "knex/types/tables.js" {
+  interface Tables {
+    users: Knex.CompositeTableType<User, Omit<User, "id">>
+    todos: Knex.CompositeTableType<Todo, Omit<Todo, "id">>
+    comments: Knex.CompositeTableType<Comment, Omit<Comment, "id">>
+  }
+}
+
+const models = {
+  todos: {
+    relations: {
+      owner: { one: "users", on: ["owner_id", "id"] },
+      comments: { many: "comments", on: ["id", "todo_id"] },
+    },
+  },
+  comments: {
+    relations: { author: { one: "users", on: ["author_id", "id"] } },
+  },
+} satisfies Models
+
+const k = buildK({
+  db: knex({ client: "pg", connection: process.env.DATABASE_URL }),
+  models,
+})
+
+await k.findMany("todos", { fields: ["id"], limit: 10 })
+// => []
+
+const ada = await k.create("users", { data: { name: "Ada" } })
+// => { id: 1, name: "Ada" }
+
+await k.create("todos", {
+  data: { owner_id: ada.id, title: "Ship k", status: "open" },
+})
+// => { id: 1, owner_id: 1, title: "Ship k", status: "open" }
+
+await k.createMany("comments", {
+  data: [
+    { todo_id: 1, author_id: 1, body: "On it" },
+    { todo_id: 1, author_id: 1, body: "Done" },
+  ],
+  batchSize: 100,
+})
+// => [
+//   { id: 1, todo_id: 1, author_id: 1, body: "On it" },
+//   { id: 2, todo_id: 1, author_id: 1, body: "Done" },
+// ]
+
+await k.findMany("todos", {
+  fields: ["title"],
+  where: { comments: { some: { author: { name: "Ada" } } } },
+  limit: 10,
+  include: {
+    owner: { fields: ["name"] },
+    comments: { fields: ["body"], orderBy: { id: "desc" }, limit: 1 },
+  },
+})
+// => [{ title: "Ship k", owner: { name: "Ada" }, comments: [{ body: "Done" }] }]
+
+await k.findOne("todos", { fields: ["id"], where: { id: 7 } })
+// => undefined
+
+await k.getOne("todos", { fields: ["id"], where: { id: 7 } })
+// throws KNotFoundError: @asd14/k/getOne: no 'todos' row matches the where
+// { id: Number }
+
+const rows = await k.db("todos").select("id").where("title", "like", "Ship%")
+await k.include("todos", rows, {
+  comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 5 },
+})
+// => [{ id: 1, comments: [{ body: "On it" }, { body: "Done" }] }]
+
+await k.count("comments", { where: { todo_id: 1 } })
+// => 2
+
+await k.exists("todos", { where: { comments: { none: {} } } })
+// => false
+
+await k.transaction(async trx => {
+  await trx.updateOne("todos", { where: { id: 1 }, data: { status: "done" } })
+  throw new Error("Cancel")
+})
+// rejects with Error: Cancel. Todo 1 stays "open"
+
+await k.updateOne("todos", { where: { id: 1 }, data: { status: "done" } })
+// => { id: 1, owner_id: 1, title: "Ship k", status: "done" }
+
+await k.updateMany("comments", { where: { todo_id: 1 }, data: { body: "Edited" } })
+// => [
+//   { id: 1, todo_id: 1, author_id: 1, body: "Edited" },
+//   { id: 2, todo_id: 1, author_id: 1, body: "Edited" },
+// ]
+
+await k.deleteMany("comments", { where: {} })
+// throws KValidationError: @asd14/k/deleteMany: where is empty, which would
+// match every 'comments' row
+
+await k.deleteMany("comments", { where: { todo_id: 1 } })
+// => 2
+
+await k.deleteOne("todos", { where: { id: 1 } })
+// => undefined
+```

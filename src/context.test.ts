@@ -1,0 +1,214 @@
+import { deepStrictEqual, ok, strictEqual, throws } from "node:assert"
+import { after, before, describe, test } from "node:test"
+
+import type { Knex } from "knex"
+
+import { readModel, toContext } from "./context.ts"
+import { KValidationError } from "./k-error.ts"
+import { IS_POSTGRES, buildKnex } from "#self/_test-utils/setup.ts"
+
+let db: Knex
+
+before(() => {
+  db = buildKnex()
+})
+
+after(() => db.destroy())
+
+const JSON_TRANSFORM = { write: JSON.stringify, read: JSON.parse }
+
+describe("context :: toContext :: valid", () => {
+  test("given [relations] should [name each relation's table and columns]", () => {
+    const context = toContext({
+      db,
+      models: {
+        todos: {
+          relations: {
+            owner: { one: "users", on: ["owner_id", "id"] },
+            comments: { many: "comments", on: ["id", "todo_id"] },
+          },
+        },
+        comments: {
+          relations: {
+            tags: {
+              many: "tags",
+              via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+              on: ["id", "slug"],
+            },
+          },
+        },
+      },
+    })
+
+    deepStrictEqual(readModel(context, "todos").relations, {
+      owner: {
+        isMany: false,
+        table: "users",
+        sourceKey: "owner_id",
+        targetKey: "id",
+      },
+      comments: {
+        isMany: true,
+        table: "comments",
+        sourceKey: "id",
+        targetKey: "todo_id",
+      },
+    })
+    deepStrictEqual(readModel(context, "comments").relations, {
+      tags: {
+        isMany: true,
+        table: "tags",
+        sourceKey: "id",
+        targetKey: "slug",
+        junction: {
+          table: "comment_tags",
+          sourceKey: "comment_id",
+          targetKey: "tag_slug",
+        },
+      },
+    })
+  })
+
+  test("given [a model with or without a primaryKey] should [keep it, or default it to id]", () => {
+    const context = toContext({
+      db,
+      models: { todos: {}, tags: { primaryKey: "slug" } },
+    })
+
+    strictEqual(readModel(context, "todos").primaryKey, "id")
+    strictEqual(readModel(context, "tags").primaryKey, "slug")
+  })
+
+  test("given [transforms] should [call them once, with the dialect of the db]", () => {
+    const dialects: string[] = []
+
+    toContext({
+      db,
+      models: {
+        todos: {
+          transforms: (dialect: string) => {
+            dialects.push(dialect)
+
+            return { meta: JSON_TRANSFORM }
+          },
+        },
+      },
+    })
+
+    deepStrictEqual(dialects, [IS_POSTGRES ? "postgresql" : "sqlite3"])
+  })
+
+  test("given [transforms] should [run each on a value, and pass null and undefined as they are]", () => {
+    const context = toContext({
+      db,
+      models: { todos: { transforms: () => ({ meta: JSON_TRANSFORM }) } },
+    })
+    const {
+      readers: { meta: read },
+      writers: { meta: write },
+    } = readModel(context, "todos")
+
+    ok(read && write)
+    deepStrictEqual(read('{"labels":[]}'), { labels: [] })
+    strictEqual(write({ labels: [] }), '{"labels":[]}')
+    strictEqual(read(null), null)
+    strictEqual(read(undefined), undefined)
+    strictEqual(write(null), null)
+    strictEqual(write(undefined), undefined)
+  })
+})
+
+describe("context :: toContext :: invalid", () => {
+  test("given [a db that is not a knex instance] should [throw a KValidationError]", () => {
+    const notKnex: unknown = {}
+
+    // @ts-expect-error A db from outside the types
+    throws(() => toContext({ db: notKnex }), KValidationError)
+  })
+
+  test("given [a model that is not an object] should [throw a KValidationError]", () => {
+    throws(() => toContext({ db, models: { todos: "x" } }), KValidationError)
+  })
+
+  test("given [a primaryKey that is not a string] should [throw a KValidationError]", () => {
+    throws(
+      () => toContext({ db, models: { todos: { primaryKey: 1 } } }),
+      KValidationError
+    )
+  })
+
+  test("given [relations that are not an object] should [throw a KValidationError]", () => {
+    throws(
+      () => toContext({ db, models: { todos: { relations: "owner" } } }),
+      KValidationError
+    )
+  })
+
+  test("given [a relation that is not one, many or many via] should [throw a KValidationError naming it]", () => {
+    for (const relation of [
+      { one: "users", on: ["owner_id"] },
+      { one: "users", many: "users", on: ["owner_id", "id"] },
+      { one: "users", via: { table: "x", on: ["a", "b"] }, on: ["a", "b"] },
+      { many: "tags", via: "comment_tags", on: ["id", "slug"] },
+      {
+        many: "tags",
+        via: { table: "comment_tags", on: ["a"] },
+        on: ["a", "b"],
+      },
+      { many: "tags" },
+      "users",
+    ]) {
+      throws(
+        () =>
+          toContext({ db, models: { todos: { relations: { x: relation } } } }),
+        { name: "KValidationError", message: /'todos\.x'/ }
+      )
+    }
+  })
+
+  test("given [a relation named after a column its table links by] should [throw a KValidationError naming it]", () => {
+    throws(
+      () =>
+        toContext({
+          db,
+          models: {
+            posts: {
+              relations: { author: { one: "users", on: ["author", "id"] } },
+            },
+          },
+        }),
+      { name: "KValidationError", message: /'posts\.author'/ }
+    )
+  })
+
+  test("given [transforms that are not a function] should [throw a KValidationError]", () => {
+    throws(
+      () => toContext({ db, models: { todos: { transforms: {} } } }),
+      KValidationError
+    )
+  })
+
+  test("given [a transform without a read or a write function] should [throw a KValidationError naming the column]", () => {
+    for (const transform of [JSON.parse, {}, { read: "JSON.parse" }]) {
+      throws(
+        () =>
+          toContext({
+            db,
+            models: { todos: { transforms: () => ({ meta: transform }) } },
+          }),
+        { name: "KValidationError", message: /'todos\.meta'/ }
+      )
+    }
+  })
+})
+
+describe("context :: readModel :: edge", () => {
+  test("given [a table without a model] should [return a model with the id primary key and nothing else]", () => {
+    deepStrictEqual(readModel(toContext({ db }), "users"), {
+      primaryKey: "id",
+      relations: {},
+      readers: {},
+      writers: {},
+    })
+  })
+})

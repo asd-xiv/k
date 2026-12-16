@@ -1,55 +1,36 @@
-import assert from "node:assert/strict"
-import { describe, test, beforeEach, afterEach } from "node:test"
+import { deepStrictEqual, rejects } from "node:assert"
+import { after, before, describe, test } from "node:test"
 
-import type { Knex } from "knex"
-import { buildK } from "../build-k.ts"
-import type { K } from "../build-k.ts"
-import { KNotFoundError } from "../k-error.ts"
-import { usersModel } from "#test-utils/models.ts"
-import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import type { TestModels } from "#self/_test-utils/models.ts"
+import { buildTestK } from "#self/_test-utils/setup.ts"
+import type { K } from "#self/build-k.ts"
+import { KNotFoundError } from "#self/k-error.ts"
 
-let knex: Knex
-let k: K
+let k: K<TestModels>
 
-beforeEach(async () => {
-  knex = buildKnex()
-  k = buildK({ db: knex })
-  await setupSchema(knex)
-  await seedData(knex)
+before(async () => {
+  k = await buildTestK()
 })
 
-afterEach(async () => {
-  await knex.destroy()
-})
+after(() => k.db.destroy())
 
-describe("updateOne", () => {
-  test("given [existing id and data] should [update and return the record]", async () => {
-    const updated = await k.updateOne(usersModel, {
-      id: "u1",
-      data: { name: "Alice Updated" },
-    })
-
-    assert.deepEqual(updated, {
-      id: "u1",
-      name: "Alice Updated",
-      email: "alice@test.com",
-      role: "admin",
-    })
+describe("update/update-one :: updateOne :: valid", () => {
+  test("given [the primary key of the model, and data] should [update that row, and return it]", async () => {
+    deepStrictEqual(
+      await k.updateOne("tags", {
+        where: { slug: "bug" },
+        data: { name: "Bugs" },
+      }),
+      { slug: "bug", name: "Bugs" }
+    )
   })
+})
 
-  test("given [nonexistent id] should [throw KError with kind not_found]", async () => {
-    await assert.rejects(
-      () =>
-        k.updateOne(usersModel, {
-          id: "nonexistent",
-          data: { name: "Ghost" },
-        }),
-      (error: unknown) => {
-        assert.ok(error instanceof KNotFoundError)
-
-        return true
-      }
+describe("update/update-one :: updateOne :: invalid", () => {
+  test("given [a primary key no row has] should [throw a KNotFoundError]", async () => {
+    await rejects(
+      k.updateOne("todos", { where: { id: 0 }, data: { title: "x" } }),
+      KNotFoundError
     )
   })
 })

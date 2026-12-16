@@ -1,41 +1,27 @@
-import assert from "node:assert/strict"
-import { describe, test, before, after } from "node:test"
+import { strictEqual } from "node:assert"
+import { after, before, describe, test } from "node:test"
 
-import type { Knex } from "knex"
-import { buildK } from "../build-k.ts"
-import type { K } from "../build-k.ts"
-import { usersModel } from "#test-utils/models.ts"
-import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import type { TestModels } from "#self/_test-utils/models.ts"
+import { buildTestK } from "#self/_test-utils/setup.ts"
+import type { K } from "#self/build-k.ts"
 
-let knex: Knex
-let k: K
+let k: K<TestModels>
 
 before(async () => {
-  knex = buildKnex()
-  k = buildK({ db: knex })
-  await setupSchema(knex)
-  await seedData(knex)
+  k = await buildTestK()
 })
 
-after(async () => {
-  await knex.destroy()
-})
+after(() => k.db.destroy())
 
-describe("exists", () => {
-  test("given [matching where] should [return true]", async () => {
-    const doesExist = await k.exists(usersModel, {
-      where: { id: "u1" },
-    })
-
-    assert.equal(doesExist, true)
+describe("count/exists :: exists :: valid", () => {
+  test("given [a where that a row matches] should [return true]", async () => {
+    strictEqual(
+      await k.exists("todos", { where: { owner: { name: "Grace" } } }),
+      true
+    )
   })
 
-  test("given [no matching where] should [return false]", async () => {
-    const doesExist = await k.exists(usersModel, {
-      where: { id: "nonexistent" },
-    })
-
-    assert.equal(doesExist, false)
+  test("given [a where that no row matches] should [return false]", async () => {
+    strictEqual(await k.exists("todos", { where: { owner_id: 3 } }), false)
   })
 })

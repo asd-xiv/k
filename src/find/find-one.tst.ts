@@ -1,128 +1,28 @@
-import type { Knex } from "knex"
-import { expect, test, describe } from "tstyche"
-import { buildK } from "../build-k.ts"
-import type { User, Message, Conversation } from "#test-utils/models.ts"
-import {
-  usersModel,
-  messagesModel,
-  conversationsModel,
-} from "#test-utils/models.ts"
+import { describe, expect, test } from "tstyche"
 
-const k = buildK({ db: {} as unknown as Knex })
+import type { TestModels } from "#self/_test-utils/models.ts"
+import type { K } from "#self/build-k.ts"
 
-describe("findOne - no includes", () => {
-  test("given [fields only] should [return Pick of model fields]", async () => {
-    const user = await k.findOne(usersModel, {
-      fields: ["id", "name"],
-    })
+declare const k: K<TestModels>
 
-    expect(user).type.toBe<Pick<User, "id" | "name"> | undefined>()
+describe("find/find-one :: findOne :: valid", () => {
+  test("given [fields and includes] should [return the row or undefined]", async () => {
+    expect(
+      await k.findOne("todos", {
+        fields: ["title"],
+        where: { id: 1 },
+        include: { owner: { fields: ["name"] } },
+      })
+    ).type.toBe<{ title: string; owner: { name: string } | null } | undefined>()
   })
 })
 
-describe("findOne - hasOne", () => {
-  test("given [N:1 belongsTo include, field array] should [nest as single object]", async () => {
-    const message = await k.findOne(messagesModel, {
-      fields: ["id", "content"],
-      includes: { user: ["name", "email"] },
+describe("find/find-one :: findOne :: invalid", () => {
+  test("given [a limit] should [fail on it]", () => {
+    void k.findOne("todos", {
+      fields: ["title"],
+      // @ts-expect-error 'limit' does not exist in type 'FindOneOptions<
+      limit: 1,
     })
-
-    expect(message).type.toBe<
-      | (Pick<Message, "id" | "content"> & {
-          user: Pick<User, "name" | "email">
-        })
-      | undefined
-    >()
-  })
-
-  test("given [N:1 belongsTo include, QueryInclude] should [nest as single object]", async () => {
-    const message = await k.findOne(messagesModel, {
-      fields: ["id", "content"],
-      includes: {
-        user: { fields: ["name"], where: { role: "admin" } },
-      },
-    })
-
-    expect(message).type.toBe<
-      | (Pick<Message, "id" | "content"> & {
-          user: Pick<User, "name">
-        })
-      | undefined
-    >()
-  })
-})
-
-describe("findOne - hasMany", () => {
-  test("given [1:N hasMany include, field array] should [nest as array]", async () => {
-    const user = await k.findOne(usersModel, {
-      fields: ["id", "name"],
-      includes: { messages: ["id", "content"] },
-    })
-
-    expect(user).type.toBe<
-      | (Pick<User, "id" | "name"> & {
-          messages: Pick<Message, "id" | "content">[]
-        })
-      | undefined
-    >()
-  })
-
-  test("given [1:N hasMany include, QueryInclude with orderBy] should [nest as array]", async () => {
-    const user = await k.findOne(usersModel, {
-      fields: ["id", "name"],
-      includes: {
-        messages: {
-          fields: ["id", "content"],
-          orderBy: ["created_at", "desc"],
-        },
-      },
-    })
-
-    expect(user).type.toBe<
-      | (Pick<User, "id" | "name"> & {
-          messages: Pick<Message, "id" | "content">[]
-        })
-      | undefined
-    >()
-  })
-})
-
-describe("findOne - hasMany via junction", () => {
-  test("given [M:N include, field array] should [nest as array]", async () => {
-    const conversation = await k.findOne(conversationsModel, {
-      fields: ["id", "title"],
-      includes: { participants: ["name"] },
-    })
-
-    expect(conversation).type.toBe<
-      | (Pick<Conversation, "id" | "title"> & {
-          participants: Pick<User, "name">[]
-        })
-      | undefined
-    >()
-  })
-})
-
-describe("findOne - hasOne + hasMany", () => {
-  test("given [multiple includes, mixed cardinality] should [return all nested]", async () => {
-    const conversation = await k.findOne(conversationsModel, {
-      fields: ["id", "title"],
-      includes: {
-        participants: ["name"],
-        messages: {
-          fields: ["id", "created_at"],
-          orderBy: ["created_at", "desc"],
-          limit: 5,
-        },
-      },
-    })
-
-    expect(conversation).type.toBe<
-      | (Pick<Conversation, "id" | "title"> & {
-          participants: Pick<User, "name">[]
-          messages: Pick<Message, "id" | "created_at">[]
-        })
-      | undefined
-    >()
   })
 })

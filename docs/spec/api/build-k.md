@@ -1,0 +1,111 @@
+# `buildK({ db, models })`
+
+## Contract
+
+`buildK` binds every function to a knex instance and the Models, and returns
+`k`.
+
+| Option   | Takes                                                                                                             |
+| :------- | :---------------------------------------------------------------------------------------------------------------- |
+| `db`     | a knex instance of the `pg` or `better-sqlite3` client                                                            |
+| `models` | the Models, keyed by Table. A Table without Relations, Transforms or a primary key other than `id` needs no Model |
+
+| Member of `k`                                                                | Is                                                                     |
+| :--------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `findMany`, `findOne`, `getOne`, `include`, `count`, `exists`                | see [reads.md](reads.md)                                               |
+| `create`, `createMany`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany` | see [writes.md](writes.md)                                             |
+| `transaction(callback)`                                                      | see [`k.transaction`](#ktransactioncallback)                           |
+| `db`                                                                         | the knex instance, or the transaction's `trx` inside a `k.transaction` |
+
+## Models
+
+```ts
+declare module "knex/types/tables.js" {
+  interface Tables {
+    todos: Todo
+    comments: Comment
+    comment_tags: CommentTag
+    tags: Tag
+  }
+}
+
+const models = {
+  todos: {
+    transforms: dialect => ({
+      meta:
+        dialect === "sqlite3"
+          ? { write: JSON.stringify, read: JSON.parse }
+          : { write: JSON.stringify },
+    }),
+  },
+  comments: {
+    relations: {
+      author: { one: "users", on: ["author_id", "id"] },
+      replies: { many: "comments", on: ["id", "parent_id"] },
+      tags: {
+        many: "tags",
+        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+        on: ["id", "slug"],
+      },
+    },
+  },
+  tags: { primaryKey: "slug" },
+} satisfies Models
+```
+
+| Field        | Means                                                                 | Default |
+| :----------- | :-------------------------------------------------------------------- | :------ |
+| `primaryKey` | the column `updateOne`, `deleteOne` and a batched write find a row by | `"id"`  |
+| `transforms` | the Transform of each column, by the dialect                          | -       |
+| `relations`  | the Relations of the Table, by name                                   | -       |
+
+### Relations
+
+| Shape                                                                         | A read adds                                    |
+| :---------------------------------------------------------------------------- | :--------------------------------------------- |
+| `{ one: table, on: [column, column] }`                                        | the related row, or `null`                     |
+| `{ many: table, on: [column, column] }`                                       | an array of related rows                       |
+| `{ many: table, via: { table, on: [column, column] }, on: [column, column] }` | an array of related rows, through the Junction |
+
+- `on` names a column of this Table, then a column of the related Table
+- `via.on` names the Junction's column that points to this Table, then the one
+  that points to the related Table
+- A Relation names the related Table by string, so Models never import each
+  other
+- The types reject a Relation named after a column of its Table
+
+### Transforms
+
+`transforms: dialect => ({ [column]: { write?, read? } })`. `buildK` calls it
+once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`.
+
+- `write` runs on the `data` of each write, never on a `where`
+- `read` runs on each row k reads or returns
+- Neither function runs on `null` or `undefined`, so a nullable column stays SQL
+  `NULL`
+
+## `k.transaction(callback)`
+
+```ts
+const todo = await k.transaction(async trx => {
+  const created = await trx.create("todos", { data: todoData })
+  await trx.create("comments", { data: { ...commentData, todo_id: created.id } })
+  return created
+})
+```
+
+- `callback` receives a `k` bound to the transaction
+- The transaction commits when `callback` resolves, and returns its value
+- It rolls back when `callback` throws, and rethrows the error
+- A `trx.transaction` inside the callback runs in a savepoint: a throw undoes
+  only its own writes
+
+## Throws
+
+| Given                                                            | Throws             |
+| :--------------------------------------------------------------- | :----------------- |
+| a `db` that is not a knex instance                               | `KValidationError` |
+| a Model that is not an object, or a `primaryKey` not a string    | `KValidationError` |
+| a Relation of none of the 3 [shapes](#relations)                 | `KValidationError` |
+| a Relation with the name of a Link column of its Table           | `KValidationError` |
+| `transforms` that does not return an object of `{ read, write }` | `KValidationError` |

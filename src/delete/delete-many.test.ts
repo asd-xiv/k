@@ -1,124 +1,45 @@
-import assert from "node:assert/strict"
-import { describe, test, beforeEach, afterEach } from "node:test"
+import { deepStrictEqual, rejects, strictEqual } from "node:assert"
+import { afterEach, beforeEach, describe, test } from "node:test"
 
-import type { Knex } from "knex"
-import { buildK } from "../build-k.ts"
-import type { K } from "../build-k.ts"
-import { KError } from "../k-error.ts"
-import { messagesModel } from "#test-utils/models.ts"
-import { seedData } from "#test-utils/seed.ts"
-import { IS_POSTGRES, buildKnex, setupSchema } from "#test-utils/setup.ts"
+import type { TestModels } from "#self/_test-utils/models.ts"
+import { buildTestK } from "#self/_test-utils/setup.ts"
+import type { K } from "#self/build-k.ts"
+import { KValidationError } from "#self/k-error.ts"
 
-let knex: Knex
-let k: K
+let k: K<TestModels>
 
 beforeEach(async () => {
-  knex = buildKnex()
-  k = buildK({ db: knex })
-  await setupSchema(knex)
-  await seedData(knex)
+  k = await buildTestK()
 })
 
-afterEach(async () => {
-  await knex.destroy()
-})
+afterEach(() => k.db.destroy())
 
-describe("deleteMany", () => {
-  test("given [where clause] should [delete matching and return count]", async () => {
-    // c1 has 3 messages (m1, m2, m3)
-    const count = await k.deleteMany(messagesModel, {
-      where: { conversation_id: "c1" },
-    })
-
-    assert.equal(count, 3)
-
-    const remaining = await knex("messages").select("id")
-
-    // m4 is in c2
-    assert.equal(remaining.length, 1)
+describe("delete/delete-many :: deleteMany :: valid", () => {
+  test("given [a where] should [delete the rows that match, and return their count]", async () => {
+    strictEqual(
+      await k.deleteMany("comment_tags", { where: { tag_slug: "bug" } }),
+      2
+    )
+    deepStrictEqual(await k.db("comment_tags").pluck("tag_slug"), [
+      "question",
+      "question",
+    ])
   })
 
-  test("given [no matching where] should [return 0]", async () => {
-    const count = await k.deleteMany(messagesModel, {
-      where: { id: "nonexistent" },
-    })
-
-    assert.equal(count, 0)
+  test("given [a batchSize] should [return the count of every batch, summed]", async () => {
+    strictEqual(
+      await k.deleteMany("comments", {
+        where: { id: { not: [1, 5, 6] } },
+        batchSize: 3,
+      }),
+      4
+    )
   })
 })
 
-describe("deleteMany — batched mode", () => {
-  test("given [batchSize > 0] should [delete in batches and call onBatchComplete per batch]", async () => {
-    const batchCounts: number[] = []
-
-    // c1 has 3 messages: m1, m2, m3
-    const total = await k.deleteMany(messagesModel, {
-      where: { conversation_id: "c1" },
-      batchSize: 2,
-      onBatchComplete: count => {
-        batchCounts.push(count)
-      },
-    })
-
-    assert.equal(total, 3)
-    assert.deepEqual(batchCounts, [2, 1])
-
-    const remaining = await knex("messages").select("id")
-
-    assert.equal(remaining.length, 1) // only m4
+describe("delete/delete-many :: deleteMany :: invalid", () => {
+  test("given [an empty where] should [throw a KValidationError, and delete no row]", async () => {
+    await rejects(k.deleteMany("comments", { where: {} }), KValidationError)
+    strictEqual(await k.count("comments"), 7)
   })
-
-  test(
-    "given [batch error without handler] should [throw KError]",
-    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
-    async () => {
-      await knex.raw(`
-      CREATE TRIGGER prevent_delete_messages
-      BEFORE DELETE ON messages
-      BEGIN
-        SELECT RAISE(ABORT, 'test: delete prevented');
-      END
-    `)
-
-      await assert.rejects(
-        () =>
-          k.deleteMany(messagesModel, {
-            where: { id: "m4" },
-            batchSize: 1,
-          }),
-        (error: unknown) => {
-          assert.ok(error instanceof KError)
-
-          return true
-        }
-      )
-    }
-  )
-
-  test(
-    "given [batch error with handler] should [call handler and continue]",
-    { skip: IS_POSTGRES && "SQLite trigger syntax, step 8 replaces it" },
-    async () => {
-      await knex.raw(`
-      CREATE TRIGGER prevent_delete_messages
-      BEFORE DELETE ON messages
-      BEGIN
-        SELECT RAISE(ABORT, 'test: delete prevented');
-      END
-    `)
-
-      const errors: KError[] = []
-      const total = await k.deleteMany(messagesModel, {
-        where: { id: "m4" },
-        batchSize: 1,
-        onBatchError: error => {
-          errors.push(error)
-        },
-      })
-
-      assert.equal(errors.length, 1)
-      assert.ok(errors[0] instanceof KError)
-      assert.equal(total, 0)
-    }
-  )
 })

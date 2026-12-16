@@ -1,132 +1,230 @@
-import type { Knex } from "knex"
-import { expect, test, describe } from "tstyche"
-import { buildK } from "../build-k.ts"
-import type { User, Message, Conversation } from "#test-utils/models.ts"
-import {
-  usersModel,
-  messagesModel,
-  conversationsModel,
-} from "#test-utils/models.ts"
+import { describe, expect, test } from "tstyche"
 
-const k = buildK({ db: {} as unknown as Knex })
+import type { TestModels } from "#self/_test-utils/models.ts"
+import type { TodoMeta } from "#self/_test-utils/tables.ts"
+import type { K } from "#self/build-k.ts"
 
-describe("findMany - no includes", () => {
-  test("given [fields only] should [return Pick array of model fields]", async () => {
-    const users = await k.findMany(usersModel, {
-      fields: ["id", "name"],
-    })
+declare const k: K<TestModels>
 
-    expect(users).type.toBe<Pick<User, "id" | "name">[]>()
+describe("find/find-many :: findMany :: valid", () => {
+  test("given [nested includes] should [type each level by its fields and relation]", async () => {
+    expect(
+      await k.findMany("todos", {
+        fields: ["id", "title", "meta"],
+        where: { owner_id: 1, status: "open" },
+        orderBy: { created_at: "desc" },
+        limit: 10,
+        include: {
+          comments: {
+            fields: ["id", "body"],
+            where: { status: "approved" },
+            orderBy: { created_at: "desc" },
+            limit: 10,
+            include: {
+              author: { fields: ["name"] },
+              tags: { fields: ["name"], limit: Infinity },
+            },
+          },
+          owner: { fields: ["email"] },
+        },
+      })
+    ).type.toBe<
+      {
+        id: number
+        title: string
+        meta: TodoMeta | null
+        comments: {
+          id: number
+          body: string
+          author: { name: string } | null
+          tags: { name: string }[]
+        }[]
+        owner: { email: string } | null
+      }[]
+    >()
   })
 
-  test("given [where + orderBy] should [not affect return type]", async () => {
-    const users = await k.findMany(usersModel, {
-      fields: ["id", "name", "email"],
-      where: { role: "admin" },
-      orderBy: ["name", "asc"],
-    })
+  test("given [a where on a relation's columns] should [type each by the related column]", async () => {
+    expect(
+      await k.findMany("todos", {
+        fields: ["id"],
+        where: {
+          comments: { some: { status: "approved", author_id: [1, 2] } },
+          owner: { name: { not: "Linus" } },
+        },
+        limit: 5,
+      })
+    ).type.toBe<{ id: number }[]>()
+  })
 
-    expect(users).type.toBe<Pick<User, "id" | "name" | "email">[]>()
+  test("given [a table without a model] should [type its rows from Tables]", async () => {
+    expect(
+      await k.findMany("comment_tags", {
+        fields: ["tag_slug"],
+        limit: Infinity,
+      })
+    ).type.toBe<{ tag_slug: string }[]>()
   })
 })
 
-describe("findMany - hasOne", () => {
-  test("given [N:1 belongsTo include, field array] should [nest as single object]", async () => {
-    const messages = await k.findMany(messagesModel, {
-      fields: ["id", "content"],
-      includes: { user: ["name", "email"] },
+describe("find/find-many :: findMany :: invalid", () => {
+  test("given [a typo in fields] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+      fields: ["titel"],
+      limit: 1,
     })
-
-    expect(messages).type.toBe<
-      (Pick<Message, "id" | "content"> & {
-        user: Pick<User, "name" | "email">
-      })[]
-    >()
   })
 
-  test("given [N:1 belongsTo include, QueryInclude] should [nest as single object]", async () => {
-    const messages = await k.findMany(messagesModel, {
-      fields: ["id", "content"],
-      includes: {
-        user: { fields: ["name"], where: { role: "admin" } },
-      },
+  test("given [a typo in a where key] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error Object literal may only specify known properties, but 'stauts' does not exist
+      where: { stauts: "open" },
     })
-
-    expect(messages).type.toBe<
-      (Pick<Message, "id" | "content"> & {
-        user: Pick<User, "name">
-      })[]
-    >()
-  })
-})
-
-describe("findMany - hasMany", () => {
-  test("given [1:N hasMany include, field array] should [nest as array]", async () => {
-    const users = await k.findMany(usersModel, {
-      fields: ["id", "name"],
-      includes: { messages: ["id", "content"] },
-    })
-
-    expect(users).type.toBe<
-      (Pick<User, "id" | "name"> & {
-        messages: Pick<Message, "id" | "content">[]
-      })[]
-    >()
   })
 
-  test("given [1:N hasMany include, QueryInclude with orderBy] should [nest as array]", async () => {
-    const users = await k.findMany(usersModel, {
-      fields: ["id", "name"],
-      includes: {
-        messages: {
-          fields: ["id", "content"],
-          orderBy: ["created_at", "desc"],
+  test("given [a typo next to a known key, in a where or an orderBy] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error 'stauts' does not exist in type 'Where<
+      where: { status: "open", stauts: "open" },
+    })
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error 'craeted_at' does not exist in type 'OrderBy<"todos">'. Did you mean to write 'created_at'?
+      orderBy: { id: "asc", craeted_at: "desc" },
+    })
+  })
+
+  test("given [a typo in a relation filter] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error 'athor_id' does not exist in type 'Where<
+      where: { comments: { some: { author: { name: "Ada" }, athor_id: 1 } } },
+    })
+  })
+
+  test("given [a many relation filter without some or none] should [fail on it]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error 'author_id' does not exist in type 'ManyWhere<
+      where: { comments: { author_id: 1 } },
+    })
+  })
+
+  test("given [a typo inside some, in an include's where] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        comments: {
+          fields: ["id"],
+          limit: 1,
+          // @ts-expect-error Did you mean to write 'author_id'?
+          where: { replies: { some: { athor_id: 1 } } },
         },
       },
     })
-
-    expect(users).type.toBe<
-      (Pick<User, "id" | "name"> & {
-        messages: Pick<Message, "id" | "content">[]
-      })[]
-    >()
   })
-})
 
-describe("findMany - hasMany via junction", () => {
-  test("given [M:N include, field array] should [nest as array]", async () => {
-    const conversations = await k.findMany(conversationsModel, {
-      fields: ["id", "title"],
-      includes: { participants: ["name"] },
+  test("given [a where value of the wrong type] should [fail on the value]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error Type '"closed"' is not assignable to type 'WhereValue<"open" | "done"> | undefined'
+      where: { status: "closed" },
     })
-
-    expect(conversations).type.toBe<
-      (Pick<Conversation, "id" | "title"> & {
-        participants: Pick<User, "name">[]
-      })[]
-    >()
   })
-})
 
-describe("findMany - hasOne + hasMany", () => {
-  test("given [multiple includes, mixed cardinality] should [return all nested]", async () => {
-    const conversations = await k.findMany(conversationsModel, {
-      fields: ["id", "title"],
-      includes: {
-        participants: ["name"],
-        messages: {
-          fields: ["id", "created_at"],
-          orderBy: ["created_at", "desc"],
-          limit: 5,
+  test("given [a typo 3 levels deep] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        comments: {
+          fields: ["id"],
+          limit: 1,
+          include: {
+            // @ts-expect-error Type '"nme"' is not assignable to type 'Column<"users">'. Did you mean '"name"'?
+            author: { fields: ["nme"] },
+          },
         },
       },
     })
+  })
 
-    expect(conversations).type.toBe<
-      (Pick<Conversation, "id" | "title"> & {
-        participants: Pick<User, "name">[]
-        messages: Pick<Message, "id" | "created_at">[]
-      })[]
-    >()
+  test("given [a typo next to a known key, in an include's where or orderBy] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        comments: {
+          fields: ["id"],
+          limit: 1,
+          // @ts-expect-error Type 'number' is not assignable to type 'never'
+          where: { status: "approved", athor_id: 1 },
+          // @ts-expect-error Type 'string' is not assignable to type 'never'
+          orderBy: { id: "asc", craeted: "desc" },
+        },
+      },
+    })
+  })
+
+  test("given [a relation the model lacks] should [fail on its name]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        // @ts-expect-error Object literal may only specify known properties, but 'commnets' does not exist in type 'Include<
+        commnets: { fields: ["id"], limit: 1 },
+      },
+    })
+  })
+
+  test("given [a many include without limit] should [fail on the include]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        // @ts-expect-error Type '{ fields: ["id"]; }' is not assignable to type 'FindManyOptions<
+        comments: { fields: ["id"] },
+      },
+    })
+  })
+
+  test("given [a one include with limit] should [fail on the include]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        // @ts-expect-error Type 'number' is not assignable to type 'never'
+        owner: { fields: ["id"], limit: 1 },
+      },
+    })
+  })
+
+  test("given [no limit] should [fail]", () => {
+    // @ts-expect-error Argument of type '{ fields: ["id"]; }' is not assignable to parameter of type 'FindManyOptions<
+    void k.findMany("todos", { fields: ["id"] })
+  })
+
+  test("given [a typo in an option] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error 'wher' does not exist in type 'FindManyOptions<
+      wher: { id: 1 },
+    })
+  })
+
+  test("given [an empty fields] should [fail]", () => {
+    // @ts-expect-error Type '[]' is not assignable to type 'Fields<"todos"
+    void k.findMany("todos", { fields: [], limit: 1 })
   })
 })

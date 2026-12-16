@@ -1,46 +1,32 @@
-import assert from "node:assert/strict"
-import { describe, test, beforeEach, afterEach } from "node:test"
+import { deepStrictEqual, rejects } from "node:assert"
+import { after, before, describe, test } from "node:test"
 
-import type { Knex } from "knex"
-import { buildK } from "../build-k.ts"
-import type { K } from "../build-k.ts"
-import { KNotFoundError } from "../k-error.ts"
-import { messagesModel } from "#test-utils/models.ts"
-import type { Message } from "#test-utils/models.ts"
-import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import type { TestModels } from "#self/_test-utils/models.ts"
+import { buildTestK } from "#self/_test-utils/setup.ts"
+import type { K } from "#self/build-k.ts"
+import { KNotFoundError } from "#self/k-error.ts"
 
-let knex: Knex
-let k: K
+let k: K<TestModels>
 
-beforeEach(async () => {
-  knex = buildKnex()
-  k = buildK({ db: knex })
-  await setupSchema(knex)
-  await seedData(knex)
+before(async () => {
+  k = await buildTestK()
 })
 
-afterEach(async () => {
-  await knex.destroy()
-})
+after(() => k.db.destroy())
 
-describe("deleteOne", () => {
-  test("given [existing id] should [delete the record]", async () => {
-    await k.deleteOne(messagesModel, { id: "m1" })
+describe("delete/delete-one :: deleteOne :: valid", () => {
+  test("given [the primary key] should [delete that row only]", async () => {
+    await k.deleteOne("tags", { where: { slug: "idea" } })
 
-    const row = await knex<Message>("messages").where("id", "m1").first()
-
-    assert.equal(row, undefined)
+    deepStrictEqual(await k.db("tags").orderBy("slug").pluck("slug"), [
+      "bug",
+      "question",
+    ])
   })
+})
 
-  test("given [nonexistent id] should [throw KNotFoundError]", async () => {
-    await assert.rejects(
-      () => k.deleteOne(messagesModel, { id: "nonexistent" }),
-      (error: unknown) => {
-        assert.ok(error instanceof KNotFoundError)
-
-        return true
-      }
-    )
+describe("delete/delete-one :: deleteOne :: invalid", () => {
+  test("given [a primary key no row has] should [throw a KNotFoundError]", async () => {
+    await rejects(k.deleteOne("todos", { where: { id: 0 } }), KNotFoundError)
   })
 })

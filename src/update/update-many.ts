@@ -1,103 +1,43 @@
-import { splitInGroupsOf } from "@asd14/m"
-import type { Knex } from "knex"
+import { updateRows } from "./utils/update-rows.ts"
+import type { Context } from "#self/context.ts"
+import type {
+  Models,
+  PrimaryKeyOf,
+  Row,
+  TableName,
+  UpdateRow,
+  Where,
+} from "#self/types.ts"
+import type { BatchOptions } from "#self/utils/run-batches.ts"
+import { writeMatching } from "#self/utils/write-matching.ts"
 
-import type { KConfig } from "../build-k.ts"
-import { KError } from "../k-error.ts"
-import type { Model, WhereClause } from "../types.ts"
-import { applyWhere } from "#utils/build-query.ts"
-
-type UpdateManyOptions<T extends Record<string, unknown>> = {
-  where: WhereClause<T>
-  data: Partial<T>
-  batchSize?: number
-  onBatchComplete?: (results: T[]) => void
-  onBatchError?: (error: KError, batch: string[]) => void
-  trx?: Knex.Transaction
-}
-
-/**
- * Update records matching the where clause and return the updated entries.
- *
- * @param options.batchSize - When 0 (default), updates all matching records
- *   in a single query. When > 0, fetches matching IDs first, then updates
- *   in batches of the given size.
- * @param options.onBatchComplete - Called after each batch succeeds
- * @param options.onBatchError - Called when a batch fails. The batch is
- *   skipped and processing continues with the next one.
- *
- * @example
- * ```ts
- * const updated = await k.updateMany(usersModel, {
- *   where: { role: "viewer" },
- *   data: { role: "member" },
- * })
- * ```
- */
-const updateMany =
-  ({ db }: KConfig) =>
-  async <T extends Record<string, unknown>>(
-    model: Model<T>,
+const bindUpdateMany =
+  <M extends Models>(context: Context) =>
+  async <const T extends TableName>(
+    table: T,
     {
       where,
       data,
-      batchSize = 0,
-      onBatchComplete,
-      onBatchError,
-      trx,
-    }: UpdateManyOptions<T>
-  ): Promise<T[]> => {
-    const conn = trx ?? db
-
-    // Single query — update all matching at once
-    if (batchSize === 0) {
-      const query = applyWhere(
-        conn<Record<string, unknown>>(model.table),
-        where,
-        model.table
-      )
-      const updated = await query.update(data).returning("*")
-
-      return updated as T[]
-    }
-
-    // Batched — find matching IDs first, then update in chunks
-    const idsQuery = applyWhere(
-      conn(model.table).select("id"),
-      where,
-      model.table
+      ...batchOptions
+    }: {
+      readonly where: Where<M, T>
+      readonly data: UpdateRow<T>
+    } & BatchOptions<Row<T>[PrimaryKeyOf<M, T>], Row<T>[]>
+  ): Promise<Row<T>[]> => {
+    const results = await writeMatching(
+      context,
+      table,
+      { fn: "updateMany", where, ...batchOptions },
+      async query =>
+        // The database returns the rows knex's `Tables` declares, which
+        // TypeScript cannot follow
+        (await updateRows(context, table, { query, data })) as Row<T>[]
     )
-    const rows = (await idsQuery) as Array<{ id: string }>
-    const ids = rows.map(row => row.id)
-    const batches = splitInGroupsOf(batchSize, ids)
-    const results: T[] = []
 
-    for (const [batchIndex, batch] of batches.entries()) {
-      try {
-        const updated = await conn<Record<string, unknown>>(model.table)
-          .whereIn("id", batch)
-          .update(data)
-          .returning("*")
-
-        const typed = updated as T[]
-
-        results.push(...typed)
-        onBatchComplete?.(typed)
-      } catch (error) {
-        const kError = new KError(
-          `@asd14/k/updateMany: batch ${String(batchIndex + 1)} failed for '${model.table}'`,
-          { cause: error }
-        )
-
-        if (onBatchError) {
-          onBatchError(kError, batch)
-        } else {
-          throw kError
-        }
-      }
-    }
-
-    return results
+    return results.flat()
   }
 
-export { updateMany }
-export type { UpdateManyOptions }
+type UpdateManyFn<M extends Models> = ReturnType<typeof bindUpdateMany<M>>
+
+export { bindUpdateMany }
+export type { UpdateManyFn }

@@ -1,60 +1,44 @@
-import type { PlainObject } from "@asd14/m/types"
-import type { KConfig } from "../build-k.ts"
-import { findOne } from "./find-one.ts"
-import { KNotFoundError } from "../k-error.ts"
-import type { BaseFindOptions, IncludeValue } from "./find.types.ts"
 import type {
-  FindResult,
-  Model,
-  ModelDBShape,
-  ModelHasOne,
-  ModelHasMany,
-} from "../types.ts"
+  CheckInclude,
+  FindOneOptions,
+  Include,
+  Result,
+} from "./find.types.ts"
+import { findRows } from "./utils/find-rows.ts"
+import type { Context } from "#self/context.ts"
+import { KNotFoundError } from "#self/k-error.ts"
+import type { Column, Models, NoKeys, TableName } from "#self/types.ts"
+import { formatShape } from "#self/utils/format-shape.ts"
 
-/**
- * Get a single record by criteria. Throws if not found.
- *
- * Use `getOne` when the record is expected to exist — e.g. fetching
- * a resource by ID after authentication. Use `findOne` when absence
- * is a valid outcome.
- *
- * @throws {KNotFoundError} when no record matches
- *
- * @example
- * ```ts
- * const user = await k.getOne(usersModel, {
- *   where: { id: userId },
- *   fields: ["id", "name"],
- * })
- * // => { id, name } — guaranteed to exist
- * ```
- */
-const getOne = (config: KConfig) => {
-  const boundFindOne = findOne(config)
-
-  return async <
-    M extends Model<any, any, any>,
-    T extends ModelDBShape<M> = ModelDBShape<M>,
-    HO extends Record<string, PlainObject> = ModelHasOne<M>,
-    HM extends Record<string, PlainObject | [PlainObject, PlainObject]> =
-      ModelHasMany<M>,
-    F extends keyof T & string = keyof T & string,
-    const I extends Record<string, IncludeValue> = never,
+const bindGetOne =
+  <M extends Models>(context: Context) =>
+  async <
+    const T extends TableName,
+    const F extends Column<T>,
+    const I extends Include<M, T> = NoKeys,
   >(
-    model: M,
-    options: BaseFindOptions<T, F, I>
-  ): Promise<FindResult<T, HO, HM, F, I>> => {
-    const result = await boundFindOne(model, options)
+    table: T,
+    options: FindOneOptions<M, T, F, I & CheckInclude<M, T, I>>
+  ): Promise<Result<M, T, { fields: F[]; include: I }>> => {
+    const [row] = await findRows(
+      context,
+      table,
+      { ...options, limit: 1 },
+      { fn: "getOne" }
+    )
 
-    if (!result) {
+    if (row === undefined) {
       throw new KNotFoundError(
-        `@asd14/k/getOne: no record in '${model.table}' for where=${JSON.stringify(options.where)}`
+        `@asd14/k/getOne: no '${String(table)}' row matches the where ${formatShape(options.where ?? {})}`
       )
     }
 
-    return result
+    // The database returns the rows knex's `Tables` declares, which
+    // TypeScript cannot follow
+    return row as Result<M, T, { fields: F[]; include: I }>
   }
-}
 
-export { getOne }
-export type { BaseFindOptions as GetOneOptions }
+type GetOneFn<M extends Models> = ReturnType<typeof bindGetOne<M>>
+
+export { bindGetOne }
+export type { GetOneFn }

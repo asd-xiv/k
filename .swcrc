@@ -2,9 +2,16 @@
   "$schema": "https://swc.rs/schema.json",
   "jsc": {
     "rewriteRelativeImportExtensions": true,
-    "target": "es2022",
+    // The newest target swc 1.16 knows. k runs only on Node 26, so swc should
+    // not rewrite any syntax
+    "target": "es2024",
     "parser": {
       "syntax": "typescript"
+    },
+    "transform": {
+      // Keep each import that lacks `type`, as Node's type stripping does, so
+      // dist/ loads the same modules as src/
+      "verbatimModuleSyntax": true
     }
   }
 }

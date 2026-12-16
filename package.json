@@ -2,19 +2,12 @@
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@asd14/k",
   "version": "0.1.0",
-  "description": "Syntax sugar over knex DB query builder.",
+  "description": "Syntax sugar + typed reads and writes over knex",
   "license": "MIT",
   "homepage": "https://github.com/asd-xiv/k",
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
-  },
-  "nx": {
-    "projectType": "library",
-    "tags": [
-      "type:library",
-      "target:node"
-    ]
   },
   "repository": {
     "type": "git",
@@ -36,17 +29,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "@asd14/k/source": "./src/index.ts",
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
     "./package.json": "./package.json"
   },
   "imports": {
-    "#utils/*.ts": {
-      "@asd14/k/source": "./src/utils/*.ts",
-      "default": "./dist/src/utils/*.js"
-    },
-    "#test-utils/*.ts": "./src/_test-utils/*.ts"
+    "#self/*.ts": {
+      "@asd14/k/source": "./src/*.ts",
+      "default": "./dist/src/*.js"
+    }
   },
   "files": [
     "dist/src"
@@ -85,11 +78,11 @@
     "@asd14/m": "^14.3.0"
   },
   "devDependencies": {
-    "@asd14/eslint-config": "^18.3.0",
+    "@asd14/eslint-config": "^19.0.0",
     "@asd14/eslint-plugin": "^4.0.0",
     "@asd14/prettier-config": "^1.10.0",
     "@asd14/release-config": "^1.2.0",
-    "@asd14/ts-config": "^3.2.0",
+    "@asd14/ts-config": "^4.0.0",
     "@commitlint/cli": "^21.3.0",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.31",

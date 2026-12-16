@@ -1,220 +1,288 @@
-import type { PlainObject } from "@asd14/m/types"
-
-// ─── Relation types ──────────────────────────────────────────────────
-
-/** Direct FK resolving to one record. path = [sourceKey, targetKey] */
-type HasOneRelation<
-  TSource extends PlainObject,
-  TTarget extends PlainObject,
-> = {
-  readonly table: string
-  readonly path: readonly [
-    Extract<keyof TSource, string>,
-    Extract<keyof TTarget, string>,
-  ]
-}
+import type { Knex } from "knex"
 
 /**
- * Direct FK (array) or M:N via junction (array).
- *
- * `TValue` is either:
- * - `PlainObject`           — direct 1:N, path = [sourceKey, targetKey]
- * - `[Target, Junction]`   — M:N via junction, path = [sourceKey, junctionSrcCol, junctionTgtCol, targetKey]
- */
-type HasManyRelation<
-  TSource extends PlainObject,
-  TValue extends PlainObject | [PlainObject, PlainObject],
-> = TValue extends [
-  infer TTarget extends PlainObject,
-  infer TJunction extends PlainObject,
-]
-  ? {
-      readonly table: string
-      readonly via: string
-      readonly path: readonly [
-        Extract<keyof TSource, string>,
-        Extract<keyof TJunction, string>,
-        Extract<keyof TJunction, string>,
-        Extract<keyof TTarget, string>,
-      ]
-    }
-  : TValue extends PlainObject
-    ? {
-        readonly table: string
-        readonly via?: undefined
-        readonly path: readonly [
-          Extract<keyof TSource, string>,
-          Extract<keyof TValue, string>,
-        ]
-      }
-    : never
-
-// ─── Model ───────────────────────────────────────────────────────────
-
-/**
- * Database model definition.
- *
- * - `THasOne` — map of alias → target entity for belongs-to / has-one relations
- * - `THasMany` — map of alias → target entity (or `[target, junction]` for M:N)
- *
- * Entity types live in the generics → no registry needed at query time.
+ * A table declared in knex's `Tables` interface. k reads every row type from
+ * there, so a table needs no model to be queried
  *
  * @example
- * ```ts
- * const conversationsModel: Model<
- *   Conversation,
- *   Record<never, never>,
- *   { participants: [User, ConversationParticipant]; messages: Message }
- * > = {
- *   table: "conversations",
- *   hasMany: {
- *     participants: {
- *       table: "users",
- *       via: "conversation_participants",
- *       path: ["id", "conversation_id", "user_id", "id"],
- *     },
- *     messages: { table: "messages", path: ["id", "conversation_id"] },
- *   },
+ * declare module "knex/types/tables.js" {
+ *   interface Tables {
+ *     todos: Knex.CompositeTableType<Todo, TodoInsert, Partial<TodoInsert>>
+ *     users: User
+ *   }
  * }
- * ```
  */
-type Model<
-  T extends PlainObject = PlainObject,
-  THasOne extends Record<string, PlainObject> = Record<never, PlainObject>,
-  THasMany extends Record<string, PlainObject | [PlainObject, PlainObject]> =
-    Record<never, PlainObject>,
-> = {
-  readonly table: string
-  readonly fields: readonly Extract<keyof T, string>[]
-  readonly hasOne?: {
-    readonly [K in keyof THasOne]: HasOneRelation<T, THasOne[K]>
+// Without a `Tables` of its own, eg. in k's own build, `TableNames` is `never`
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents
+type TableName = Knex.TableNames & string
+
+/** The row a table returns */
+type Row<T extends TableName> = Knex.ResolveTableType<Knex.TableType<T>>
+
+/** The data a table accepts on insert */
+type InsertRow<T extends TableName> = Knex.ResolveTableType<
+  Knex.TableType<T>,
+  "insert"
+>
+
+/**
+ * The data a table accepts on update: the update type of a
+ * `CompositeTableType`, else any of the row's columns, as knex's `update`
+ */
+type UpdateRow<T extends TableName> =
+  Knex.TableType<T> extends Knex.CompositeTableType<unknown>
+    ? Knex.ResolveTableType<Knex.TableType<T>, "update">
+    : Partial<Row<T>>
+
+/** An object without keys, eg. the relations of a table without a model */
+// eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type
+type NoKeys = Record<never, never>
+
+/** A column of a table */
+type Column<T extends TableName> = keyof Row<T> & string
+
+/**
+ * Turn a column's value into what the database stores, and back. k skips
+ * `null` and `undefined`, so a nullable column stays SQL `NULL`
+ */
+type Transform<V> = {
+  /** Run on the data of `create*` and `update*`, eg. `JSON.stringify` */
+  write?: (value: NonNullable<V>) => unknown
+
+  /** Run on each row k reads, eg. `JSON.parse` */
+  // A method, so a function that takes a narrower value, eg. `JSON.parse`,
+  // still fits. The database decides what the column returns
+  read?(value: never): NonNullable<V>
+}
+
+/** A relation to one row, eg. a comment's author. Reads as the row or `null` */
+type OneRelation<S extends TableName, T extends TableName> = {
+  readonly one: T
+  readonly many?: never
+  readonly via?: never
+  /** `[column of this table, column of the related table]` */
+  readonly on: readonly [Column<S>, Column<T>]
+}
+
+/** A relation to many rows, eg. a todo's comments. Reads as an array */
+type ManyRelation<S extends TableName, T extends TableName> = {
+  readonly one?: never
+  readonly many: T
+  readonly via?: never
+  /** `[column of this table, column of the related table]` */
+  readonly on: readonly [Column<S>, Column<T>]
+}
+
+/**
+ * The table between two tables, eg. `comment_tags` between `comments` and
+ * `tags`
+ */
+type Junction = {
+  [J in TableName]: {
+    readonly table: J
+    /** `[column that points to this table, column that points to the related table]` */
+    readonly on: readonly [Column<J>, Column<J>]
   }
-  readonly hasMany?: {
-    readonly [K in keyof THasMany]: HasManyRelation<T, THasMany[K]>
+}[TableName]
+
+/**
+ * A relation to many rows through a junction table, eg. a comment's tags
+ * through `comment_tags`. Reads as an array
+ */
+type ViaRelation<S extends TableName, T extends TableName> = {
+  readonly one?: never
+  readonly many: T
+  readonly via: Junction
+  /** `[column of this table, column of the related table]` */
+  readonly on: readonly [Column<S>, Column<T>]
+}
+
+/** A relation from a table to any table */
+type Relation<S extends TableName> = {
+  [T in TableName]: OneRelation<S, T> | ManyRelation<S, T> | ViaRelation<S, T>
+}[TableName]
+
+/**
+ * A table's relations, transforms and primary key, as a plain object
+ *
+ * @see {@link Models} for the object `buildK` receives
+ */
+type Model<T extends TableName> = {
+  /**
+   * The column `updateOne`, `deleteOne` and a batched write find a row by
+   *
+   * @default "id"
+   */
+  readonly primaryKey?: Column<T>
+
+  /**
+   * The transforms of each column, by the database's dialect. `buildK` calls
+   * it once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`
+   */
+  readonly transforms?: (dialect: string) => {
+    readonly [C in Column<T>]?: Transform<Row<T>[C]>
+  }
+
+  /**
+   * The tables this one relates to, by the name a read includes and a `where`
+   * filters them by. A name must not be a column of this table
+   */
+  readonly relations?: Readonly<Record<string, Relation<T>>> & {
+    readonly [C in Column<T>]?: never
   }
 }
 
-/** Extract the entity type `T` from a `Model<T, ...>` */
-
-type ModelDBShape<M> = M extends Model<infer T, any, any> ? T : never
-
 /**
- * Extract the hasOne map from a model.
- * Normalizes `never` (empty shorthand) to `Record<never, PlainObject>` so
- * `keyof HO = never` rather than the unsafe `keyof never = string | number | symbol`.
+ * The model of each table, by table name. A table without relations,
+ * transforms or a primary key other than `id` needs no model
+ *
+ * @example
+ * const models = {
+ *   todos: {
+ *     relations: {
+ *       owner: { one: "users", on: ["owner_id", "id"] },
+ *       comments: { many: "comments", on: ["id", "todo_id"] },
+ *     },
+ *   },
+ * } satisfies Models
+ *
+ * const k = buildK({ db, models })
  */
+type Models = { readonly [T in TableName]?: Model<T> }
 
-type ModelHasOne<M> =
-  M extends Model<any, infer HO, any>
-    ? [HO] extends [never]
-      ? Record<never, PlainObject>
-      : HO
-    : never
+/** Filter a column by comparison, eg. `{ gt: 5 }`, or by negation */
+type Operators<V> = {
+  readonly gt?: NonNullable<V>
+  readonly gte?: NonNullable<V>
+  readonly lt?: NonNullable<V>
+  readonly lte?: NonNullable<V>
+  /** `<>`, `NOT IN` on an array, `IS NOT NULL` on `null` */
+  readonly not?: V | readonly NonNullable<V>[]
+}
 
-/**
- * Extract the hasMany map from a model.
- * Same `never` normalization as `ModelHasOne`.
- */
+/** `=` on a value, `IN` on an array, `IS NULL` on `null`, or operators */
+type WhereValue<V> = V | readonly NonNullable<V>[] | Operators<V>
 
-type ModelHasMany<M> =
-  M extends Model<any, any, infer HM>
-    ? [HM] extends [never]
-      ? Record<never, PlainObject | [PlainObject, PlainObject]>
-      : HM
-    : never
+type ColumnWhere<T extends TableName> = {
+  readonly [C in Column<T>]?: WhereValue<Row<T>[C]>
+}
 
-// ─── Include result types ─────────────────────────────────────────────
+/** A table's relations, by the name a read includes them as */
+type RelationsOf<M extends Models, T extends TableName> = T extends keyof M
+  ? M[T] extends { readonly relations: infer R }
+    ? R
+    : NoKeys
+  : NoKeys
 
-/** Extract fields from a field-array or a QueryInclude */
-type IncludeFields<IV> = IV extends readonly (infer F)[]
-  ? F
-  : IV extends { readonly fields: readonly (infer F)[] }
-    ? F
-    : never
-
-/**
- * Extract the actual target entity from a hasMany value.
- * - `[Target, Junction]` → `Target`
- * - `Target`             → `Target`
- */
-type HasManyEntity<V> = V extends [infer T extends PlainObject, PlainObject]
+/** The table a relation points to */
+type TargetOf<R> = R extends { readonly one: infer T extends TableName }
   ? T
-  : V extends PlainObject
-    ? V
+  : R extends { readonly many: infer T extends TableName }
+    ? T
     : never
 
 /**
- * Maps include aliases to their resolved types.
- *
- * - alias in `HO` (hasOne)  → `Pick<HO[alias], Fields>`
- * - alias in `HM` (hasMany) → `Pick<HasManyEntity<HM[alias]>, Fields>[]`
- *
- * Uses `Extract` (not nested conditional) so TypeScript resolves the type eagerly
- * for concrete HO/HM/I rather than deferring it.
+ * The filter of a `many` relation's rows: `{ some: where }` keeps the rows
+ * with a related row that matches, `{ none: where }` the rows without one
  */
-type IncludesResult<
-  HO extends Record<string, PlainObject>,
-  HM extends Record<string, PlainObject | [PlainObject, PlainObject]>,
-  I,
-> = {
-  [K in keyof I & string]: K extends keyof HO
-    ? Pick<HO[K], Extract<IncludeFields<I[K]>, keyof HO[K]>>
-    : K extends keyof HM
-      ? Pick<
-          HasManyEntity<HM[K]>,
-          Extract<IncludeFields<I[K]>, keyof HasManyEntity<HM[K]>>
-        >[]
+type ManyWhere<W> =
+  | { readonly some: W; readonly none?: never }
+  | { readonly none: W; readonly some?: never }
+
+/**
+ * The filter of a relation: `some` or `none` of a `many` relation's rows, or
+ * a `one` relation's row, `null` for the rows without one
+ */
+type RelationWhere<M extends Models, R> = R extends {
+  readonly many: infer T extends TableName
+}
+  ? ManyWhere<Where<M, T>>
+  : Where<M, TargetOf<R>> | null
+
+/**
+ * Filter by the table's columns, and by its relations, to any depth, eg.
+ * `{ comments: { some: { status: "approved" } } }`
+ */
+type Where<M extends Models, T extends TableName> = ColumnWhere<T> & {
+  readonly [A in keyof RelationsOf<M, T>]?: RelationWhere<
+    M,
+    RelationsOf<M, T>[A]
+  >
+}
+
+/**
+ * Turn each key a `where` does not know into `never`, at every depth, so a
+ * typo fails where it is. A type parameter infers the `where` as it is
+ * written, which skips TypeScript's own check of unknown keys
+ */
+type CheckWhere<M extends Models, T extends TableName, W> = {
+  [P in keyof W]: P extends keyof RelationsOf<M, T>
+    ? CheckRelationWhere<M, RelationsOf<M, T>[P], W[P]>
+    : P extends Column<T>
+      ? W[P]
       : never
 }
 
-/**
- * Return type for find operations.
- *
- * - No includes → `Pick<T, F>`
- * - With includes → `Pick<T, F> & IncludesResult<HO, HM, I>`
- */
-type FindResult<
-  T,
-  HO extends Record<string, PlainObject>,
-  HM extends Record<string, PlainObject | [PlainObject, PlainObject]>,
-  F extends keyof T,
-  I,
-> = [I] extends [never] ? Pick<T, F> : Pick<T, F> & IncludesResult<HO, HM, I>
+/** `CheckWhere` of a relation's filter, inside `some` or `none` for `many` */
+type CheckRelationWhere<M extends Models, R, W> = W extends object
+  ? R extends { readonly many: infer T extends TableName }
+    ? {
+        [Q in keyof W]: Q extends "some" | "none"
+          ? CheckWhere<M, T, W[Q]>
+          : never
+      }
+    : CheckWhere<M, TargetOf<R>, W>
+  : W
 
-// ─── Where clause types ───────────────────────────────────────────────
-
-/** Comparison operators for where clauses */
-type WhereOperator<T> = {
-  gt?: T
-  gte?: T
-  lt?: T
-  lte?: T
-}
-
-/** Where clause value — scalar (equality), array (`IN`), or operator object */
-type WhereValue<T> = T | T[] | WhereOperator<T>
+/** The column `updateOne`, `deleteOne` and a batched write find a row by */
+type PrimaryKeyOf<M extends Models, T extends TableName> = (T extends keyof M
+  ? M[T] extends { readonly primaryKey: infer P }
+    ? P
+    : "id"
+  : "id") &
+  Column<T>
 
 /**
- * Where clause — equality, `whereIn`, and comparison operators.
- * Dotted keys (`"relation.field"`) trigger correlated `WHERE EXISTS` subqueries.
+ * Sort by one or more columns, eg. `{ created_at: "desc", id: "asc" }`. The
+ * order of the keys is the order of the sort
  */
-type WhereClause<T> = {
-  [K in keyof T]?: WhereValue<T[K]>
-} & {
-  [K: `${string}.${string}`]: WhereValue<unknown>
+type OrderBy<T extends TableName> = {
+  readonly [C in Column<T>]?: "asc" | "desc"
 }
+
+/**
+ * Turn each key an `orderBy` does not know into `never`, as `CheckWhere` does
+ */
+type CheckOrderBy<T extends TableName, O> = {
+  [P in keyof O]: P extends Column<T> ? O[P] : never
+}
+
+type Simplify<T> = { [K in keyof T]: T[K] }
 
 export type {
+  CheckOrderBy,
+  CheckWhere,
+  Column,
+  ColumnWhere,
+  InsertRow,
+  Junction,
+  ManyRelation,
   Model,
-  ModelDBShape,
-  ModelHasOne,
-  ModelHasMany,
-  HasOneRelation,
-  HasManyRelation,
-  HasManyEntity,
-  IncludesResult,
-  FindResult,
-  WhereOperator,
+  NoKeys,
+  Models,
+  OneRelation,
+  Operators,
+  OrderBy,
+  PrimaryKeyOf,
+  Relation,
+  RelationsOf,
+  Row,
+  Simplify,
+  TableName,
+  TargetOf,
+  Transform,
+  UpdateRow,
+  ViaRelation,
+  Where,
   WhereValue,
-  WhereClause,
 }

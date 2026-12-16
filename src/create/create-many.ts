@@ -1,77 +1,35 @@
-import { splitInGroupsOf } from "@asd14/m"
-import type { Knex } from "knex"
+import { insertRows } from "./utils/insert-rows.ts"
+import type { Context } from "#self/context.ts"
+import type { InsertRow, Row, TableName } from "#self/types.ts"
+import { runBatches } from "#self/utils/run-batches.ts"
+import type { BatchOptions } from "#self/utils/run-batches.ts"
 
-import type { KConfig } from "../build-k.ts"
-import { KError } from "../k-error.ts"
-import type { Model } from "../types.ts"
-
-type CreateManyOptions<T extends Record<string, unknown>> = {
-  data: Partial<T>[]
-  batchSize?: number
-  onBatchComplete?: (results: T[]) => void
-  onBatchError?: (error: KError, batch: Partial<T>[]) => void
-  trx?: Knex.Transaction
-}
-
-/**
- * Insert multiple records in batches and return all created entities.
- *
- * @param options.batchSize - Number of records per batch (default: 10)
- * @param options.onBatchComplete - Called after each batch succeeds
- * @param options.onBatchError - Called when a batch fails. The batch is
- *   skipped and processing continues with the next one.
- *
- * @example
- * ```ts
- * const users = await k.createMany(usersModel, {
- *   data: [{ name: "Alice" }, { name: "Bob" }],
- *   batchSize: 5,
- *   onBatchComplete: (results) => console.log(`Created ${results.length}`),
- * })
- * ```
- */
-const create =
-  ({ db, defaultBatchSize = 10 }: KConfig) =>
-  async <T extends Record<string, unknown>>(
-    model: Model<T>,
+const bindCreateMany =
+  (context: Context) =>
+  async <const T extends TableName>(
+    table: T,
     {
       data,
-      batchSize = defaultBatchSize,
-      onBatchComplete,
-      onBatchError,
-      trx,
-    }: CreateManyOptions<T>
-  ): Promise<T[]> => {
-    const conn = trx ?? db
-    const batches = splitInGroupsOf(batchSize, data)
-    const results: T[] = []
+      ...batchOptions
+    }: { readonly data: readonly InsertRow<T>[] } & BatchOptions<
+      InsertRow<T>,
+      Row<T>[]
+    >
+  ): Promise<Row<T>[]> => {
+    const results = await runBatches(
+      context.db,
+      data,
+      batchOptions,
+      async (db, batch) =>
+        // The database returns the rows knex's `Tables` declares, which
+        // TypeScript cannot follow
+        (await insertRows({ ...context, db }, table, batch)) as Row<T>[]
+    )
 
-    for (const [batchIndex, batch] of batches.entries()) {
-      try {
-        const created = await conn<Record<string, unknown>>(model.table)
-          .insert(batch)
-          .returning("*")
-
-        const typed = created as T[]
-
-        results.push(...typed)
-        onBatchComplete?.(typed)
-      } catch (error) {
-        const kError = new KError(
-          `@asd14/k/createMany: batch ${String(batchIndex + 1)} failed for '${model.table}'`,
-          { cause: error }
-        )
-
-        if (onBatchError) {
-          onBatchError(kError, batch)
-        } else {
-          throw kError
-        }
-      }
-    }
-
-    return results
+    return results.flat()
   }
 
-export { create as createMany }
-export type { CreateManyOptions }
+type CreateManyFn = ReturnType<typeof bindCreateMany>
+
+export { bindCreateMany }
+export type { CreateManyFn }

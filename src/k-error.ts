@@ -1,17 +1,16 @@
 /**
- * Base error class for all @asd14/k operations.
- * Catch `KError` to handle any k error, or use subclasses for specifics.
+ * The parent of each error k throws. Catch it to handle any of them, or catch
+ * `KNotFoundError` or `KValidationError` for one case
+ *
+ * k throws a `KError` itself when the database returns what k cannot read, eg.
+ * no row after an insert
  *
  * @example
- * ```ts
  * try {
- *   const user = await k.getOne(usersModel, { where: { id }, fields: ["id"] })
+ *   await k.getOne("users", { fields: ["name"], where: { id: 9 } })
  * } catch (error) {
- *   if (error instanceof KNotFoundError) {
- *     // handle missing record
- *   }
+ *   if (!(error instanceof KNotFoundError)) throw error
  * }
- * ```
  */
 class KError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -20,7 +19,7 @@ class KError extends Error {
   }
 }
 
-/** A `getOne`-style call found no matching record */
+/** `getOne`, `updateOne` or `deleteOne` found no row */
 class KNotFoundError extends KError {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
@@ -28,7 +27,7 @@ class KNotFoundError extends KError {
   }
 }
 
-/** Invalid arguments passed to a k function (missing fields, bad model, etc.) */
+/** An option or a model is wrong, eg. an unknown relation */
 class KValidationError extends KError {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)

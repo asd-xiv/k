@@ -1,50 +1,55 @@
-import assert from "node:assert/strict"
-import { describe, test, before, after } from "node:test"
+import { deepStrictEqual, rejects } from "node:assert"
+import { after, before, describe, test } from "node:test"
 
-import type { Knex } from "knex"
-import { buildK } from "../build-k.ts"
-import type { K } from "../build-k.ts"
-import { KNotFoundError } from "../k-error.ts"
-import { usersModel } from "#test-utils/models.ts"
-import { seedData } from "#test-utils/seed.ts"
-import { buildKnex, setupSchema } from "#test-utils/setup.ts"
+import type { TestModels } from "#self/_test-utils/models.ts"
+import { buildTestK } from "#self/_test-utils/setup.ts"
+import type { K } from "#self/build-k.ts"
+import { KNotFoundError } from "#self/k-error.ts"
 
-let knex: Knex
-let k: K
+let k: K<TestModels>
 
 before(async () => {
-  knex = buildKnex()
-  k = buildK({ db: knex })
-  await setupSchema(knex)
-  await seedData(knex)
+  k = await buildTestK()
 })
 
-after(async () => {
-  await knex.destroy()
-})
+after(() => k.db.destroy())
 
-describe("getOne", () => {
-  test("given [matching where] should [return the record]", async () => {
-    const user = await k.getOne(usersModel, {
-      fields: ["id", "name"],
-      where: { id: "u2" },
-    })
-
-    assert.equal(user.name, "Bob")
+describe("find/get-one :: getOne :: valid", () => {
+  test("given [a where that a row matches] should [return that row]", async () => {
+    deepStrictEqual(
+      await k.getOne("tags", {
+        fields: ["name"],
+        where: { slug: "bug" },
+      }),
+      { name: "Bug" }
+    )
   })
+})
 
-  test("given [no matching record] should [throw KError with kind not_found]", async () => {
-    await assert.rejects(
-      () =>
-        k.getOne(usersModel, {
-          fields: ["id"],
-          where: { id: "nonexistent" },
-        }),
-      (error: unknown) => {
-        assert.ok(error instanceof KNotFoundError)
+describe("find/get-one :: getOne :: edge", () => {
+  test("given [no where, and a table without rows] should [throw a KNotFoundError naming the where {}]", async () => {
+    const empty = await buildTestK({ isSeeded: false })
 
-        return true
-      }
+    try {
+      await rejects(empty.getOne("todos", { fields: ["id"] }), {
+        name: "KNotFoundError",
+        message: /matches the where \{\}$/,
+      })
+    } finally {
+      await empty.db.destroy()
+    }
+  })
+})
+
+describe("find/get-one :: getOne :: invalid", () => {
+  test("given [no row matches] should [throw a KNotFoundError naming the table and the shape of the where]", async () => {
+    await rejects(
+      k.getOne("todos", { fields: ["id"], where: { owner_id: 3 } }),
+      (error: unknown) =>
+        error instanceof KNotFoundError &&
+        error.message.includes(
+          "'todos' row matches the where { owner_id: Number }"
+        )
     )
   })
 })

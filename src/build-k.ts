@@ -1,55 +1,133 @@
 import type { Knex } from "knex"
 
-import { count } from "./count/count.ts"
-import { exists } from "./count/exists.ts"
-import { createMany } from "./create/create-many.ts"
-import { create } from "./create/create.ts"
-import { deleteMany } from "./delete/delete-many.ts"
-import { deleteOne } from "./delete/delete-one.ts"
-import { findMany } from "./find/find-many.ts"
-import { findOne } from "./find/find-one.ts"
-import { getOne } from "./find/get-one.ts"
-import { updateMany } from "./update/update-many.ts"
-import { updateOne } from "./update/update-one.ts"
+import { toContext } from "./context.ts"
+import type { Context } from "./context.ts"
+import { bindCount } from "./count/count.ts"
+import type { CountFn } from "./count/count.ts"
+import { bindExists } from "./count/exists.ts"
+import type { ExistsFn } from "./count/exists.ts"
+import { bindCreateMany } from "./create/create-many.ts"
+import type { CreateManyFn } from "./create/create-many.ts"
+import { bindCreate } from "./create/create.ts"
+import type { CreateFn } from "./create/create.ts"
+import { bindDeleteMany } from "./delete/delete-many.ts"
+import type { DeleteManyFn } from "./delete/delete-many.ts"
+import { bindDeleteOne } from "./delete/delete-one.ts"
+import type { DeleteOneFn } from "./delete/delete-one.ts"
+import { bindFindMany } from "./find/find-many.ts"
+import type { FindManyFn } from "./find/find-many.ts"
+import { bindFindOne } from "./find/find-one.ts"
+import type { FindOneFn } from "./find/find-one.ts"
+import { bindGetOne } from "./find/get-one.ts"
+import type { GetOneFn } from "./find/get-one.ts"
+import { bindInclude } from "./find/include.ts"
+import type { IncludeFn } from "./find/include.ts"
+import type { Models, NoKeys } from "./types.ts"
+import { bindUpdateMany } from "./update/update-many.ts"
+import type { UpdateManyFn } from "./update/update-many.ts"
+import { bindUpdateOne } from "./update/update-one.ts"
+import type { UpdateOneFn } from "./update/update-one.ts"
 
-type KConfig = {
-  db: Knex
-  defaultBatchSize?: number
+/** The functions `buildK` binds to a knex instance and the models */
+type K<M extends Models> = {
+  /** The knex instance, or the transaction inside `k.transaction` */
+  readonly db: Knex
+
+  /** Read rows, each with its includes */
+  readonly findMany: FindManyFn<M>
+
+  /** Read the first row, or `undefined` */
+  readonly findOne: FindOneFn<M>
+
+  /** Read the first row, or throw `KNotFoundError` */
+  readonly getOne: GetOneFn<M>
+
+  /** Read the relations of rows that any query read */
+  readonly include: IncludeFn<M>
+
+  /** Count the rows that match */
+  readonly count: CountFn<M>
+
+  /** Check that a row matches */
+  readonly exists: ExistsFn<M>
+
+  /** Insert a row, and return it */
+  readonly create: CreateFn
+
+  /** Insert rows, and return them */
+  readonly createMany: CreateManyFn
+
+  /** Update a row by its primary key, and return it */
+  readonly updateOne: UpdateOneFn<M>
+
+  /** Update the rows that match, and return them */
+  readonly updateMany: UpdateManyFn<M>
+
+  /** Delete a row by its primary key */
+  readonly deleteOne: DeleteOneFn<M>
+
+  /** Delete the rows that match, and return their count */
+  readonly deleteMany: DeleteManyFn<M>
+
+  /**
+   * Run a callback in a transaction, with a `k` bound to it. The transaction
+   * commits when the callback resolves, and rolls back when it throws. A
+   * `k.transaction` inside one runs in a savepoint
+   */
+  readonly transaction: <V>(callback: (k: K<M>) => Promise<V>) => Promise<V>
 }
 
-/** The return type of `buildK` — a bag of database functions bound to a Knex instance */
-type K = ReturnType<typeof buildK>
+const bindK = <M extends Models>(context: Context): K<M> => ({
+  db: context.db,
+  findMany: bindFindMany<M>(context),
+  findOne: bindFindOne<M>(context),
+  getOne: bindGetOne<M>(context),
+  include: bindInclude<M>(context),
+  count: bindCount<M>(context),
+  exists: bindExists<M>(context),
+  create: bindCreate(context),
+  createMany: bindCreateMany(context),
+  updateOne: bindUpdateOne<M>(context),
+  updateMany: bindUpdateMany<M>(context),
+  deleteOne: bindDeleteOne<M>(context),
+  deleteMany: bindDeleteMany<M>(context),
+  transaction: async callback =>
+    context.db.transaction(trx => callback(bindK<M>({ ...context, db: trx }))),
+})
 
 /**
- * Build a set of database functions bound to a Knex instance.
+ * Bind k's functions to a knex instance and the models of its tables. Each
+ * function takes a table name, and types its options and its result from
+ * knex's `Tables`
+ *
+ * @throws {KValidationError} On a model k cannot read, eg. a relation without
+ *   `on`
  *
  * @example
- * ```ts
  * import knex from "knex"
  * import { buildK } from "@asd14/k"
  *
- * const db = knex({ client: "pg", connection: "..." })
- * const k = buildK({ db })
- *
- * const users = await k.findMany(usersModel, {
- *   fields: ["id", "name"],
- *   where: { role: "admin" },
+ * const k = buildK({
+ *   db: knex({ client: "pg", connection: process.env.DATABASE_URL }),
+ *   models: {
+ *     todos: { relations: { comments: { many: "comments", on: ["id", "todo_id"] } } },
+ *   },
  * })
- * ```
+ *
+ * await k.findMany("todos", {
+ *   fields: ["id", "title"],
+ *   limit: 10,
+ *   include: { comments: { fields: ["body"], limit: 3 } },
+ * })
+ * // => [{ id: 1, title: "Buy milk", comments: [{ body: "Oat milk" }] }]
  */
-const buildK = (config: KConfig) => ({
-  findMany: findMany(config),
-  findOne: findOne(config),
-  getOne: getOne(config),
-  create: create(config),
-  createMany: createMany(config),
-  updateOne: updateOne(config),
-  updateMany: updateMany(config),
-  deleteOne: deleteOne(config),
-  deleteMany: deleteMany(config),
-  count: count(config),
-  exists: exists(config),
-})
+const buildK = <const M extends Models = NoKeys>({
+  db,
+  models,
+}: {
+  readonly db: Knex
+  readonly models?: M
+}): K<M> => bindK<M>(toContext({ db, models }))
 
 export { buildK }
-export type { K, KConfig }
+export type { K }

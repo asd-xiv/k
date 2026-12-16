@@ -1,209 +1,119 @@
-/* eslint-disable @typescript-eslint/naming-convention */
-
 /**
- * @asd14/k — query examples
+ * Read and write todos with k, on an in-memory SQLite. Each feature folder
+ * contains its tables, its model and its queries. Run it from the package
+ * root:
  *
- * Each scenario shows the k call, the SQL it generates, and the
- * result shape. All includes run as separate parallel queries inside
- * one transaction — no joins, no cartesian surprises.
+ * ```sh
+ * node --conditions=@asd14/k/source examples/queries.ts
+ * ```
  */
 
-import buildKnex from "knex"
-import { buildK } from "../src/build-k.ts"
-import { conversationsModel } from "./models/conversations.ts"
-import { messagesModel } from "./models/messages.ts"
-import { usersModel } from "./models/users.ts"
+import { KNotFoundError } from "@asd14/k"
 
-const knex = buildKnex({
-  client: "better-sqlite3",
-  connection: { filename: ":memory:" },
-  useNullAsDefault: true,
-})
-const k = buildK({ db: knex })
+import { k } from "./db.ts"
+import { findOpenTodos } from "./todos/db/find-open-todos.ts"
+import { findTodosByTitle } from "./todos/db/find-todos-by-title.ts"
+import { findTodosCommentedBy } from "./todos/db/find-todos-commented-by.ts"
 
-// ─── 1. All conversations, newest first ─────────────────────────────
-//
-// The simplest case — fields, ordering, pagination.
+await k.db.migrate.latest()
+await k.db.seed.run()
 
-const conversations = await k.findMany(conversationsModel, {
-  fields: ["id", "title", "created_at"],
-  orderBy: ["created_at", "desc"],
-  limit: 10,
-})
+console.log(await findOpenTodos(k, { ownerId: 1 }))
+// => [
+//   {
+//     id: 3,
+//     title: "Call mom",
+//     comments: [{ body: "Say hi", author: { name: "Grace" } }],
+//   },
+//   {
+//     id: 1,
+//     title: "Buy milk",
+//     comments: [
+//       { body: "Spam", author: { name: "Linus" } },
+//       { body: "Yes, oat", author: { name: "Ada" } },
+//     ],
+//   },
+// ]
 
-// SQL:
-//   SELECT id, title, created_at FROM conversations
-//   ORDER BY created_at DESC
-//   LIMIT 10
+console.log(await findTodosCommentedBy(k, { name: "Linus" }))
+// => [
+//   {
+//     id: 4,
+//     title: "Fix bug",
+//     comments: [
+//       { body: "Fixed it", author: { name: "Linus" } },
+//       { body: "The login one", author: { name: "Grace" } },
+//       { body: "Which bug?", author: { name: "Ada" } },
+//     ],
+//   },
+//   {
+//     id: 1,
+//     title: "Buy milk",
+//     comments: [
+//       { body: "Spam", author: { name: "Linus" } },
+//       { body: "Yes, oat", author: { name: "Ada" } },
+//       { body: "Oat milk?", author: { name: "Grace" } },
+//     ],
+//   },
+// ]
 
-console.log(conversations)
-// [{ id: "c2", title: "Engineering", created_at: "..." },
-//  { id: "c1", title: "General",     created_at: "..." }]
+console.log(await findTodosByTitle(k, { text: "bug" }))
+// => [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
 
-// ─── 2. A conversation with its participants (M:N) ──────────────────
-//
-// The include triggers a second query through the junction table.
-// k stitches the results by conversation_id.
+// `findOne` returns `undefined` when no row matches, `getOne` throws
+console.log(await k.findOne("users", { fields: ["name"], where: { id: 9 } }))
+// => undefined
 
-const withParticipants = await k.findMany(conversationsModel, {
-  fields: ["id", "title"],
-  where: { id: "c1" },
-  includes: {
-    participants: ["name", "email"],
-  },
-})
+try {
+  await k.getOne("users", { fields: ["name"], where: { id: 9 } })
+} catch (error) {
+  console.log(error instanceof KNotFoundError)
+  // => true
+}
 
-// SQL (parallel, one transaction):
-//   1. SELECT id, title FROM conversations WHERE id = 'c1'
-//   2. SELECT name, email, cp.conversation_id
-//      FROM users
-//      JOIN conversation_participants cp ON cp.user_id = users.id
-//      WHERE cp.conversation_id IN ('c1')
-
-console.log(withParticipants)
-// [{
-//   id: "c1", title: "General",
-//   participants: [
-//     { name: "Alice", email: "alice@example.com" },
-//     { name: "Bob",   email: "bob@example.com" },
-//   ]
-// }]
-
-// ─── 3. Messages with their author (N:1) ────────────────────────────
-//
-// N:1 works the same way — collect user_ids from the main query,
-// fetch users WHERE id IN (...), stitch by user_id.
-
-const messages = await k.findMany(messagesModel, {
-  fields: ["id", "content", "created_at"],
-  where: { conversation_id: "c1" },
-  orderBy: ["created_at", "desc"],
-  includes: {
-    author: ["name"],
-  },
-})
-
-// SQL:
-//   1. SELECT id, content, created_at, user_id FROM messages
-//      WHERE conversation_id = 'c1'
-//      ORDER BY created_at DESC
-//   2. SELECT id, name FROM users
-//      WHERE id IN (...user_ids from step 1)
-
-console.log(messages)
-// [{ id: "m3", content: "How is the project going?",
-//    author: { name: "Alice" } },
-//  { id: "m2", content: "Hey Alice!",
-//    author: { name: "Bob" } },
-//  { id: "m1", content: "Hello everyone!",
-//    author: { name: "Alice" } }]
-
-// ─── 4. Conversations with only today's messages ────────────────────
-//
-// A rich include — the inner `where` filters which children get
-// attached. Conversations without today's messages get `messages: []`.
-//
-// (Requires a "messages" relation on conversationsModel — not declared
-// in models/ to keep the example focused on one-directional relations.
-// Would be: { model: messagesModel, alias: "messages",
-//             path: ["id", "conversation_id"] })
-
-const today = new Date().toISOString().slice(0, 10)
-
-const withTodayMessages = await k.findMany(conversationsModel, {
-  fields: ["id", "title"],
-  includes: {
-    messages: {
-      fields: ["id", "content", "created_at"],
-      where: { created_at: { gt: today } },
-      orderBy: ["created_at", "desc"],
+// Writes in one transaction: a throw undoes them all
+const todo = await k.transaction(async trx => {
+  const created = await trx.create("todos", {
+    data: {
+      owner_id: 3,
+      title: "Ship k",
+      status: "open",
+      created_at: "2026-02-01",
+      meta: null,
     },
-  },
-})
+  })
 
-// SQL:
-//   1. SELECT id, title FROM conversations
-//   2. SELECT id, content, created_at, conversation_id FROM messages
-//      WHERE conversation_id IN (...ids)
-//      AND created_at > '2026-03-14'
-//      ORDER BY created_at DESC
-
-console.log(withTodayMessages)
-// [{ id: "c1", title: "General",
-//    messages: [{ id: "m3", content: "How is the project going?", ... }] },
-//  { id: "c2", title: "Engineering",
-//    messages: [{ id: "m5", ... }, { id: "m4", ... }] }]
-
-// ─── 5. Admin users who have messages today ─────────────────────────
-//
-// Two filters in different places:
-//   - "roles.name" in the outer `where` → WHERE EXISTS subquery,
-//     filters which PARENTS appear
-//   - `created_at` in the include's `where` → filters which
-//     CHILDREN get attached
-//
-// They're independent — you can filter parents by one condition
-// and attach children by another.
-
-// (Requires a "messages" relation on usersModel — would be:
-//   { model: messagesModel, alias: "messages", path: ["id", "user_id"] })
-
-const activeAdmins = await k.findMany(usersModel, {
-  fields: ["id", "name"],
-  where: {
-    "roles.name": "admin",
-    "messages.created_at": { gt: today },
-  },
-  includes: {
-    messages: {
-      fields: ["id", "content"],
-      where: { created_at: { gt: today } },
+  await trx.create("comments", {
+    data: {
+      todo_id: created.id,
+      author_id: 3,
+      parent_id: null,
+      body: "On it",
+      status: "approved",
+      created_at: "2026-02-01T10:00",
     },
-  },
+  })
+
+  return created
 })
 
-// SQL:
-//   1. SELECT id, name FROM users
-//      WHERE EXISTS (
-//        SELECT 1 FROM users_roles
-//        JOIN roles ON users_roles.role_id = roles.id
-//        WHERE users_roles.user_id = users.id
-//        AND roles.name = 'admin'
-//      )
-//      AND EXISTS (
-//        SELECT 1 FROM messages
-//        WHERE messages.user_id = users.id
-//        AND messages.created_at > '2026-03-14'
-//      )
-//   2. SELECT id, content, user_id FROM messages
-//      WHERE user_id IN (...admin_user_ids)
-//      AND created_at > '2026-03-14'
+console.log(await k.count("comments", { where: { todo_id: todo.id } }))
+// => 1
 
-console.log(activeAdmins)
-// [{ id: "u1", name: "Alice",
-//    messages: [{ id: "m3", content: "How is the project going?" },
-//               { id: "m5", content: "Nice work!" }] }]
+// A query that takes `k` first runs in a transaction too
+console.log(await k.transaction(trx => findOpenTodos(trx, { ownerId: 3 })))
+// => [
+//   {
+//     id: 6,
+//     title: "Ship k",
+//     comments: [{ body: "On it", author: { name: "Linus" } }],
+//   },
+// ]
 
-// ─── 6. Send a message ──────────────────────────────────────────────
+// A short query needs no function of its own
+console.log(
+  await k.deleteMany("comments", { where: { author: { name: "Linus" } } })
+)
+// => 3
 
-const newMessage = await k.create(messagesModel, {
-  data: {
-    id: "m99",
-    content: "Shipped it!",
-    created_at: new Date().toISOString(),
-    user_id: "u1",
-    conversation_id: "c2",
-  },
-})
-
-console.log(newMessage)
-// { id: "m99", content: "Shipped it!", ... }
-
-// ─── 7. Archive a conversation (delete all its messages) ────────────
-
-const deletedCount = await k.deleteMany(messagesModel, {
-  where: { conversation_id: "c1" },
-})
-
-console.log(deletedCount)
-// 3
+await k.db.destroy()

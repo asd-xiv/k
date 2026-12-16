@@ -1,56 +1,36 @@
-import type { PlainObject } from "@asd14/m/types"
-import type { KConfig } from "../build-k.ts"
-import { findMany } from "./find-many.ts"
-import type { BaseFindOptions, IncludeValue } from "./find.types.ts"
 import type {
-  FindResult,
-  Model,
-  ModelDBShape,
-  ModelHasOne,
-  ModelHasMany,
-} from "../types.ts"
+  CheckInclude,
+  FindOneOptions,
+  Include,
+  Result,
+} from "./find.types.ts"
+import { findRows } from "./utils/find-rows.ts"
+import type { Context } from "#self/context.ts"
+import type { Column, Models, NoKeys, TableName } from "#self/types.ts"
 
-/**
- * Find a single record by criteria.
- *
- * @returns The matching record, or `undefined` if not found
- *
- * @example
- * ```ts
- * const user = await k.findOne(usersModel, {
- *   where: { id: userId },
- *   fields: ["id", "name", "email"],
- * })
- * // => { id, name, email } | undefined
- * ```
- */
-const findOne = (config: KConfig) => {
-  const boundFindMany = findMany(config)
-
-  return async <
-    M extends Model<any, any, any>,
-    T extends ModelDBShape<M> = ModelDBShape<M>,
-    HO extends Record<string, PlainObject> = ModelHasOne<M>,
-    HM extends Record<string, PlainObject | [PlainObject, PlainObject]> =
-      ModelHasMany<M>,
-    F extends keyof T & string = keyof T & string,
-    // `const` forces TypeScript to infer literal field names from arrays (["id", "name"] → "id" | "name").
-    const I extends Record<string, IncludeValue> = never,
+const bindFindOne =
+  <M extends Models>(context: Context) =>
+  async <
+    const T extends TableName,
+    const F extends Column<T>,
+    const I extends Include<M, T> = NoKeys,
   >(
-    model: M,
-    options: BaseFindOptions<T, F, I>
-  ): Promise<FindResult<T, HO, HM, F, I> | undefined> => {
-    const results = await boundFindMany(model, {
-      fields: options.fields,
-      where: options.where,
-      includes: options.includes,
-      trx: options.trx,
-      limit: 1,
-    })
+    table: T,
+    options: FindOneOptions<M, T, F, I & CheckInclude<M, T, I>>
+  ): Promise<Result<M, T, { fields: F[]; include: I }> | undefined> => {
+    const [row] = await findRows(
+      context,
+      table,
+      { ...options, limit: 1 },
+      { fn: "findOne" }
+    )
 
-    return results[0]
+    // The database returns the rows knex's `Tables` declares, which
+    // TypeScript cannot follow
+    return row as Result<M, T, { fields: F[]; include: I }> | undefined
   }
-}
 
-export { findOne }
-export type { BaseFindOptions as FindOneOptions }
+type FindOneFn<M extends Models> = ReturnType<typeof bindFindOne<M>>
+
+export { bindFindOne }
+export type { FindOneFn }

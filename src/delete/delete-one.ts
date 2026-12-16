@@ -1,39 +1,30 @@
-import type { Knex } from "knex"
+import { readModel } from "#self/context.ts"
+import type { Context } from "#self/context.ts"
+import { KNotFoundError } from "#self/k-error.ts"
+import type { Models, PrimaryKeyOf, Row, TableName } from "#self/types.ts"
+import { getId } from "#self/utils/get-id.ts"
 
-import type { KConfig } from "../build-k.ts"
-import { KNotFoundError } from "../k-error.ts"
-import type { Model } from "../types.ts"
-
-type DeleteOneOptions = {
-  id: string
-  trx?: Knex.Transaction
-}
-
-/**
- * Delete a single record by ID.
- *
- * @throws {KNotFoundError} if no record matches the ID
- *
- * @example
- * ```ts
- * await k.deleteOne(usersModel, { id: userId })
- * ```
- */
-const deleteOne =
-  ({ db }: KConfig) =>
-  async <T extends Record<string, unknown>>(
-    model: Model<T>,
-    { id, trx }: DeleteOneOptions
+const bindDeleteOne =
+  <M extends Models>(context: Context) =>
+  async <const T extends TableName>(
+    table: T,
+    { where }: { readonly where: Pick<Row<T>, PrimaryKeyOf<M, T>> }
   ): Promise<void> => {
-    const conn = trx ?? db
-    const count = await conn(model.table).where("id", id).delete()
+    const { primaryKey } = readModel(context, table)
+    const id = getId(primaryKey, where, { fn: "deleteOne", table })
+    const count: unknown = await context
+      .db(table)
+      .where(primaryKey, id)
+      .delete()
 
-    if (count === 0) {
+    if (Number(count) === 0) {
       throw new KNotFoundError(
-        `@asd14/k/deleteOne: no record in '${model.table}' with id='${id}'`
+        `@asd14/k/deleteOne: no '${String(table)}' row has ${primaryKey} '${String(id)}'`
       )
     }
   }
 
-export { deleteOne }
-export type { DeleteOneOptions }
+type DeleteOneFn<M extends Models> = ReturnType<typeof bindDeleteOne<M>>
+
+export { bindDeleteOne }
+export type { DeleteOneFn }
