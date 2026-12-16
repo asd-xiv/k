@@ -52,15 +52,47 @@ Each step fails me:
 1. knex types `select("todos.id")`, a `db.raw` and a joined column as `any`
    - I declare the result type of each route by hand, and the compiler cannot
      check it against the query
-2. A limit per todo needs a window function in a subquery, and SQL keeps no
-   order across a subquery
+2. `LIMIT 3` caps the whole read at 3 comments, not 3 per todo
+   - A limit per todo ranks the comments of each todo with `row_number()`, then
+     keeps the rows ranked 3 or less. SQL runs `WHERE` before a window function,
+     so the rank needs a subquery
+   - The outer query sorts the rows again, by rank, because SQL does not keep
+     the order of a subquery
 3. I group the rows and remove the Link columns by hand, in every route
 
 **The relief**:
 
 I want to write the read as one declarative call over the knex I already use,
-and get a result typed by the columns I name. The same read in k is the first
-example of [SPEC.md](../SPEC.md).
+and get a result typed by the columns I name:
+
+<!-- sh41: the same read as the first example of SPEC.md. Update both together -->
+
+```ts
+// 10 newest todos Linus commented on, each with its 3 newest comments and
+// their authors
+await k.findMany("todos", {
+  fields: ["id", "title"],
+  where: { comments: { some: { author: { name: "Linus" } } } },
+  orderBy: { created_at: "desc" },
+  limit: 10,
+  include: {
+    comments: {
+      fields: ["body"],
+      orderBy: { created_at: "desc" },
+      limit: 3,
+      include: { author: { fields: ["name"] } },
+    },
+  },
+})
+// => {
+//   id: number
+//   title: string
+//   comments: {
+//     body: string
+//     author: { name: string } | null
+//   }[]
+// }[]
+```
 
 ## Why not another tool
 
