@@ -72,7 +72,7 @@
     "integration-test": "K_TEST_DB_URL=postgres://postgres:k@127.0.0.1:5434/postgres node --conditions=@asd14/k/source --test --test-concurrency=1 'src/**/*.test.ts'",
     "type-test": "tstyche",
     "tdd": "nodemon --watch src --exec 'npm run unit-test && npm run type-test'",
-    "coverage": "c8 --100 --exclude='src/**/*.test.ts' --exclude='src/_test-utils/**' npm run unit-test",
+    "coverage": "node --conditions=@asd14/k/source --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.ts' --test-coverage-exclude='src/_test-utils/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'src/**/*.test.ts'",
     "----PUBLISH": "",
     "release": "semantic-release"
   },
@@ -90,7 +90,6 @@
     "@swc/core": "^1.16.31",
     "@types/node": "^26.6.12",
     "better-sqlite3": "^13.2.0",
-    "c8": "^12.0.0",
     "eslint": "^9.39.5",
     "knex": "^3.3.0",
     "nodemon": "^3.1.14",
