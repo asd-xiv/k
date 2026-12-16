@@ -76,6 +76,34 @@ describe("find/find-many :: findMany :: invalid", () => {
     })
   })
 
+  test("given [a typo after the first field] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: [
+        "id",
+        // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+        "titel",
+      ],
+      limit: 1,
+    })
+  })
+
+  test("given [a typo after the first field of an include] should [fail on the typo]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        comments: {
+          fields: [
+            "id",
+            // @ts-expect-error Type '"bdy"' is not assignable to type 'Column<"comments">'. Did you mean '"body"'?
+            "bdy",
+          ],
+          limit: 1,
+        },
+      },
+    })
+  })
+
   test("given [a typo in a where key] should [fail on the typo]", () => {
     void k.findMany("todos", {
       fields: ["id"],
@@ -192,7 +220,7 @@ describe("find/find-many :: findMany :: invalid", () => {
       fields: ["id"],
       limit: 1,
       include: {
-        // @ts-expect-error Type '{ fields: ["id"]; }' is not assignable to type 'FindManyOptions<
+        // @ts-expect-error Type '{ fields: "id"[]; }' is not assignable to type 'FindManyOptions<
         comments: { fields: ["id"] },
       },
     })
@@ -210,7 +238,7 @@ describe("find/find-many :: findMany :: invalid", () => {
   })
 
   test("given [no limit] should [fail]", () => {
-    // @ts-expect-error Argument of type '{ fields: ["id"]; }' is not assignable to parameter of type 'FindManyOptions<
+    // @ts-expect-error Argument of type '{ fields: "id"[]; }' is not assignable to parameter of type 'FindManyOptions<
     void k.findMany("todos", { fields: ["id"] })
   })
 
@@ -226,5 +254,14 @@ describe("find/find-many :: findMany :: invalid", () => {
   test("given [an empty fields] should [fail]", () => {
     // @ts-expect-error Type '[]' is not assignable to type 'Fields<"todos"
     void k.findMany("todos", { fields: [], limit: 1 })
+  })
+
+  test("given [an empty fields in an include] should [fail]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      // @ts-expect-error Property '0' is missing in type '[]'
+      include: { comments: { fields: [], limit: 1 } },
+    })
   })
 })
