@@ -1,3 +1,5 @@
+import type { Simplify } from "@asd14/m/types"
+
 import type {
   CheckOrderBy,
   CheckWhere,
@@ -7,7 +9,6 @@ import type {
   OrderBy,
   RelationsOf,
   Row,
-  Simplify,
   TableName,
   TargetOf,
   Where,

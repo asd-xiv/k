@@ -1,3 +1,5 @@
+import type { Simplify } from "@asd14/m/types"
+
 import type {
   CheckInclude,
   Include,
@@ -8,7 +10,7 @@ import { attachIncludes } from "./utils/attach-includes.ts"
 import { getRelation } from "./utils/read-rows.ts"
 import type { Context } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
-import type { Models, Row, Simplify, TableName } from "#self/types.ts"
+import type { Models, Row, TableName } from "#self/types.ts"
 
 const bindInclude =
   <M extends Models>(context: Context) =>

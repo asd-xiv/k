@@ -257,8 +257,6 @@ type CheckOrderBy<T extends TableName, O> = {
   [P in keyof O]: P extends Column<T> ? O[P] : never
 }
 
-type Simplify<T> = { [K in keyof T]: T[K] }
-
 export type {
   CheckOrderBy,
   CheckWhere,
@@ -277,7 +275,6 @@ export type {
   Relation,
   RelationsOf,
   Row,
-  Simplify,
   TableName,
   TargetOf,
   Transform,
