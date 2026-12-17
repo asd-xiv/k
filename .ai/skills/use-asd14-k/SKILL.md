@@ -139,7 +139,7 @@ in a project.
 - `docs/spec/vocabulary.md`
 - `docs/spec/flow.md`
 
-**`docs/spec/api/`**:
+**`docs/spec/contract/`**:
 
 - `build-k.md`
 - `where.md`

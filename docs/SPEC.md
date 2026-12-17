@@ -109,7 +109,7 @@ k.db                    ──> knex ──> driver
 - A query k does not cover runs on `k.db`, and `k.include` adds its Relations,
   see [Non-goals](#non-goals-refuses)
 - A database error reaches the caller as the driver throws it, see
-  [errors.md](spec/api/errors.md#contract)
+  [errors.md](spec/contract/errors.md#contract)
 
 ### Type everything from knex's `Tables`
 
@@ -123,9 +123,9 @@ type of its own for a Table.
 **Effects**:
 
 - A Table without a Model works in every function, see
-  [build-k.md](spec/api/build-k.md#contract)
+  [build-k.md](spec/contract/build-k.md#contract)
 - `create` takes the insert type `Tables` declares, eg. without `id`, see
-  [writes.md](spec/api/writes.md#contract)
+  [writes.md](spec/contract/writes.md#contract)
 - The types check every column k takes against the Row: in `fields`, `where`,
   `orderBy`, a Relation's `on` and `transforms`
 
@@ -141,9 +141,9 @@ A `where` should never match every row because a value is missing.
 **Effects**:
 
 - A `where` key set to `undefined` throws, see
-  [where.md](spec/api/where.md#throws)
+  [where.md](spec/contract/where.md#throws)
 - `updateMany` and `deleteMany` throw on an empty `where`, see
-  [writes.md](spec/api/writes.md#throws)
+  [writes.md](spec/contract/writes.md#throws)
 
 ### Name what failed, where, and what fits
 
@@ -168,7 +168,7 @@ each value, eg. `{ email: String }`, not the values, which a log could expose.
 - Each message starts with `@asd14/k/<function or option>:`. The ESLint rule
   `@asd14/throw-argument-format` checks it
 - A caller tells errors apart by class, see
-  [errors.md](spec/api/errors.md#contract). The wording can change in any
+  [errors.md](spec/contract/errors.md#contract). The wording can change in any
   release, to name the fault better
 
 ## Install
@@ -184,18 +184,19 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 
 ## Pages
 
-| Page                                            | Contains                                                             |
-| :---------------------------------------------- | :------------------------------------------------------------------- |
-| [docs/spec/why.md](spec/why.md)                 | the problem k solves, and why not another tool                       |
-| [docs/spec/vocabulary.md](spec/vocabulary.md)   | the terms                                                            |
-| [docs/spec/flow.md](spec/flow.md)               | one walk through every export. It owns no fact: each page below does |
-| [docs/spec/api/build-k.md](spec/api/build-k.md) | `buildK`, the Models, `k.db` and `k.transaction`                     |
-| [docs/spec/api/where.md](spec/api/where.md)     | the filter of every read and bulk write                              |
-| [docs/spec/api/reads.md](spec/api/reads.md)     | `findMany`, `findOne`, `getOne`, `include`, `count` and `exists`     |
-| [docs/spec/api/writes.md](spec/api/writes.md)   | `create` to `deleteMany`, and Batches                                |
-| [docs/spec/api/errors.md](spec/api/errors.md)   | the error classes                                                    |
-| [docs/spec/ideas/](spec/ideas/)                 | the ideas for later, one per file                                    |
-| [docs/spec/pending.md](spec/pending.md)         | what this version leaves out                                         |
+| Page                                                                          | Contains                                                                 |
+| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| [docs/spec/why.md](spec/why.md)                                               | the problem k solves, and why not another tool                           |
+| [docs/spec/vocabulary.md](spec/vocabulary.md)                                 | the terms                                                                |
+| [docs/spec/flow.md](spec/flow.md)                                             | one walk through every export. It owns no fact: each page below does     |
+| [docs/spec/contract/build-k.md](spec/contract/build-k.md)                     | `buildK`, the Models, `k.db` and `k.transaction`                         |
+| [docs/spec/contract/where.md](spec/contract/where.md)                         | the filter of every read and bulk write                                  |
+| [docs/spec/contract/reads.md](spec/contract/reads.md)                         | `findMany`, `findOne`, `getOne`, `include`, `count` and `exists`         |
+| [docs/spec/contract/writes.md](spec/contract/writes.md)                       | `create` to `deleteMany`, and Batches                                    |
+| [docs/spec/contract/errors.md](spec/contract/errors.md)                       | the error classes                                                        |
+| [docs/spec/internals/limit-per-parent.md](spec/internals/limit-per-parent.md) | why k limits a `many` Include with a window function, not a lateral join |
+| [docs/spec/ideas/](spec/ideas/)                                               | the ideas for later, one per file                                        |
+| [docs/spec/pending.md](spec/pending.md)                                       | what this version leaves out                                             |
 
 ## Non-goals (refuses)
 
@@ -205,6 +206,9 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 - Schemas, migrations and seeds: knex has them
 - Lazy loading, change tracking and an identity map: k returns plain rows
 - A primary key of more than one column
+- A lateral join for the `limit` of a `many` Include: k sends a window function,
+  which costs less when the Include's `where` keeps few rows, see
+  [limit-per-parent.md](spec/internals/limit-per-parent.md)
 
 ## Assumptions
 
