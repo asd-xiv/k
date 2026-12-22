@@ -1,7 +1,7 @@
 import { describe, expect, test } from "tstyche"
 
 import type { ColumnName, Fields, Models, PickFromTable } from "./types.ts"
-import type { TodoMeta } from "#self/_test-utils/tables.ts"
+import type { Todo } from "../examples/todos/todos.model.ts"
 
 describe("types :: Models :: invalid", () => {
   test("given [a relation on a column the table lacks] should [fail on the column]", () => {
@@ -121,7 +121,7 @@ describe("types :: PickFromTable :: valid", () => {
 
   test("given [a nullable column] should [keep null in its type]", () => {
     expect<PickFromTable<"todos", "meta">>().type.toBe<{
-      meta: TodoMeta | null
+      meta: Todo["meta"]
     }>()
   })
 })

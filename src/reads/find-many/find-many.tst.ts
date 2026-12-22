@@ -1,7 +1,7 @@
 import { describe, expect, test } from "tstyche"
 
+import type { Todo } from "../../../examples/todos/todos.model.ts"
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { TodoMeta } from "#self/_test-utils/tables.ts"
 import type { KInstance } from "#self/build-k.ts"
 
 declare const k: KInstance<TestModels>
@@ -32,7 +32,7 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
       {
         id: number
         title: string
-        meta: TodoMeta | null
+        meta: Todo["meta"]
         comments: {
           id: number
           body: string

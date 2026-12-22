@@ -1,22 +1,28 @@
 /**
- * The rows of the README's examples
+ * Seed the users, todos and comments of the README's examples and of k's
+ * tests, in an empty database. The database numbers the rows, so the next
+ * insert gets the next id
+ *
+ * ```text
+ * users     1 Ada, 2 Grace, 3 Linus
+ * todos     1 Ada "Buy milk", 2 Ada "Write report" (done), 3 Ada "Call mom",
+ *           4 Grace "Fix bug", 5 Grace "Review PR"
+ * comments  on todo 1: 1 Grace, 2 Ada (reply to 1), 3 Linus (pending)
+ *           on todo 3: 4 Grace
+ *           on todo 4: 5 Ada, 6 Grace (reply to 5), 7 Linus (reply to 5)
+ * ```
  *
  * @param {import("knex").Knex} knex
  */
 export const seed = async knex => {
-  await knex("comments").del()
-  await knex("todos").del()
-  await knex("users").del()
-
   await knex("users").insert([
-    { id: 1, name: "Ada", email: "ada@example.com" },
-    { id: 2, name: "Grace", email: "grace@example.com" },
-    { id: 3, name: "Linus", email: "linus@example.com" },
+    { name: "Ada", email: "ada@example.com" },
+    { name: "Grace", email: "grace@example.com" },
+    { name: "Linus", email: "linus@example.com" },
   ])
 
   await knex("todos").insert([
     {
-      id: 1,
       owner_id: 1,
       title: "Buy milk",
       status: "open",
@@ -24,7 +30,6 @@ export const seed = async knex => {
       meta: JSON.stringify({ labels: ["home"] }),
     },
     {
-      id: 2,
       owner_id: 1,
       title: "Write report",
       status: "done",
@@ -32,7 +37,6 @@ export const seed = async knex => {
       meta: null,
     },
     {
-      id: 3,
       owner_id: 1,
       title: "Call mom",
       status: "open",
@@ -40,7 +44,6 @@ export const seed = async knex => {
       meta: JSON.stringify({ labels: ["family", "home"] }),
     },
     {
-      id: 4,
       owner_id: 2,
       title: "Fix bug",
       status: "open",
@@ -48,7 +51,6 @@ export const seed = async knex => {
       meta: JSON.stringify({ labels: ["work"] }),
     },
     {
-      id: 5,
       owner_id: 2,
       title: "Review PR",
       status: "open",
@@ -58,22 +60,28 @@ export const seed = async knex => {
   ])
 
   const comment = (
-    id,
     todo_id,
     author_id,
     parent_id,
     body,
     status,
     created_at
-  ) => ({ id, todo_id, author_id, parent_id, body, status, created_at })
+  ) => ({
+    todo_id,
+    author_id,
+    parent_id,
+    body,
+    status,
+    created_at,
+  })
 
   await knex("comments").insert([
-    comment(1, 1, 2, null, "Oat milk?", "approved", "2026-01-01T10:00"),
-    comment(2, 1, 1, 1, "Yes, oat", "approved", "2026-01-01T11:00"),
-    comment(3, 1, 3, null, "Spam", "pending", "2026-01-01T12:00"),
-    comment(4, 3, 2, null, "Say hi", "approved", "2026-01-03T10:00"),
-    comment(5, 4, 1, null, "Which bug?", "approved", "2026-01-04T10:00"),
-    comment(6, 4, 2, 5, "The login one", "approved", "2026-01-04T11:00"),
-    comment(7, 4, 3, 5, "Fixed it", "approved", "2026-01-04T12:00"),
+    comment(1, 2, null, "Oat milk?", "approved", "2026-01-01T10:00"),
+    comment(1, 1, 1, "Yes, oat", "approved", "2026-01-01T11:00"),
+    comment(1, 3, null, "Spam", "pending", "2026-01-01T12:00"),
+    comment(3, 2, null, "Say hi", "approved", "2026-01-03T10:00"),
+    comment(4, 1, null, "Which bug?", "approved", "2026-01-04T10:00"),
+    comment(4, 2, 5, "The login one", "approved", "2026-01-04T11:00"),
+    comment(4, 3, 5, "Fixed it", "approved", "2026-01-04T12:00"),
   ])
 }

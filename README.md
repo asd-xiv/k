@@ -891,7 +891,7 @@ await k.updateOne("tags", {
 k/
 ├── .ai/skills/        # the use-asd14-k skill
 ├── .docker/           # the Postgres of the integration tests
-├── examples/          # the todos of this README, one folder per feature
+├── examples/          # a small todo app, the tests run on its tables and rows
 └── src/
     ├── build-k.ts     # binds each function to a knex instance and the models
     ├── context.ts     # reads the models

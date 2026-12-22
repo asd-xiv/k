@@ -1,5 +1,5 @@
-// The examples of README.md, word for word, on the fixture tables. Update both
-// together
+// The examples of README.md, word for word, on the tables and rows of
+// `examples/`. Update both together
 
 import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
