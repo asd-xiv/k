@@ -38,45 +38,47 @@ import type {
 } from "./writes/index.ts"
 
 /** The functions `buildK` binds to a knex instance and the models */
-type KInstance<M extends Models> = Readonly<{
+// Leave out a `Readonly<{ … }>` around the type: TypeScript then loses its name
+// in the `.d.ts` files of an app that exports its `k`
+type KInstance<M extends Models> = {
   /** The knex instance, or the transaction inside `k.transaction` */
-  db: Knex
+  readonly db: Knex
 
   /** Read rows, each with its includes */
-  findMany: FindManyFn<M>
+  readonly findMany: FindManyFn<M>
 
   /** Read the first row, or `undefined` */
-  findOne: FindOneFn<M>
+  readonly findOne: FindOneFn<M>
 
   /** Read the first row, or throw `KNotFoundError` */
-  getOne: GetOneFn<M>
+  readonly getOne: GetOneFn<M>
 
   /** Read the relations of rows that any query read */
-  include: IncludeFn<M>
+  readonly include: IncludeFn<M>
 
   /** Count the rows that match */
-  count: CountFn<M>
+  readonly count: CountFn<M>
 
   /** Check that a row matches */
-  exists: ExistsFn<M>
+  readonly exists: ExistsFn<M>
 
   /** Insert a row, and return it */
-  create: CreateFn
+  readonly create: CreateFn
 
   /** Insert rows, and return them */
-  createMany: CreateManyFn
+  readonly createMany: CreateManyFn
 
   /** Update a row by its primary key, and return it */
-  updateOne: UpdateOneFn<M>
+  readonly updateOne: UpdateOneFn<M>
 
   /** Update the rows that match, and return them */
-  updateMany: UpdateManyFn<M>
+  readonly updateMany: UpdateManyFn<M>
 
   /** Delete a row by its primary key */
-  deleteOne: DeleteOneFn<M>
+  readonly deleteOne: DeleteOneFn<M>
 
   /** Delete the rows that match, and return their count */
-  deleteMany: DeleteManyFn<M>
+  readonly deleteMany: DeleteManyFn<M>
 
   /**
    * Run a callback in a transaction, with a `k` bound to it. The transaction
@@ -87,10 +89,10 @@ type KInstance<M extends Models> = Readonly<{
   // `<V>(callback: (k: KInstance<M>) => Promise<V>)`, it builds the type of
   // `KInstance` again for each call. That costs eg. 11,000 more type
   // instantiations, and makes the editor lag
-  transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
+  readonly transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
     callback: C
   ) => ReturnType<C>
-}>
+}
 
 /**
  * Bind k's functions to a knex instance and the models of its tables. Each
