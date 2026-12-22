@@ -65,6 +65,9 @@ web_modules/
 .vscode-test
 .claude
 
+# Comparison with other libraries, not ready to commit
+bench/
+
 # Cloud & Deployment
 .serverless/
 .fusebox/
