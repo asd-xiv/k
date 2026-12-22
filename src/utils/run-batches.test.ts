@@ -8,6 +8,8 @@ import { runBatches } from "./run-batches.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
 import { KValidationError } from "#self/k-error.ts"
 
+const CALL = { fn: "createMany" }
+
 let db: Knex
 
 beforeEach(async () => {
@@ -21,14 +23,15 @@ const insertUsers = async (trx: Knex, names: string[]) => {
   const rows = await queryRows(
     trx("users")
       .insert(names.map(name => ({ name, email: `${name}@example.com` })))
-      .returning("name")
+      .returning("name"),
+    CALL
   )
 
   return rows.map(row => row["name"])
 }
 
 const findNames = async () => {
-  const rows = await queryRows(db("users").select("name").orderBy("id"))
+  const rows = await queryRows(db("users").select("name").orderBy("id"), CALL)
 
   return rows.map(row => row["name"])
 }
@@ -36,11 +39,16 @@ const findNames = async () => {
 describe("utils/run-batches :: runBatches :: valid", () => {
   test("given [no batchSize] should [write every item in one call]", async () => {
     const calls: unknown[] = []
-    const results = await runBatches(db, ["a", "b", "c"], {}, (trx, batch) => {
-      calls.push(batch)
+    const results = await runBatches(
+      db,
+      ["a", "b", "c"],
+      CALL,
+      (trx, batch) => {
+        calls.push(batch)
 
-      return insertUsers(trx, batch)
-    })
+        return insertUsers(trx, batch)
+      }
+    )
 
     deepStrictEqual(calls, [["a", "b", "c"]])
     deepStrictEqual(results, [["a", "b", "c"]])
@@ -53,7 +61,11 @@ describe("utils/run-batches :: runBatches :: valid", () => {
       await runBatches(
         db,
         ["a", "b", "c"],
-        { batchSize: 2, onBatchComplete: result => completed.push(result) },
+        {
+          ...CALL,
+          batchSize: 2,
+          onBatchComplete: result => completed.push(result),
+        },
         insertUsers
       ),
       [["a", "b"], ["c"]]
@@ -63,7 +75,7 @@ describe("utils/run-batches :: runBatches :: valid", () => {
 
   test("given [a failed batch, without onBatchError] should [undo every batch and throw the database error]", async () => {
     await rejects(
-      runBatches(db, ["a", "b", "a"], { batchSize: 2 }, insertUsers),
+      runBatches(db, ["a", "b", "a"], { ...CALL, batchSize: 2 }, insertUsers),
       (error: unknown) => !(error instanceof KValidationError)
     )
 
@@ -77,6 +89,7 @@ describe("utils/run-batches :: runBatches :: valid", () => {
       db,
       ["a", "a", "c"],
       {
+        ...CALL,
         batchSize: 1,
         onBatchComplete: result => completed.push(result),
         onBatchError: (error, batch) =>
@@ -97,6 +110,7 @@ describe("utils/run-batches :: runBatches :: valid", () => {
         db,
         ["a", "a", "c"],
         {
+          ...CALL,
           batchSize: 1,
           onBatchError: error => {
             throw error
@@ -114,7 +128,7 @@ describe("utils/run-batches :: runBatches :: valid", () => {
       await runBatches(
         trx,
         ["a", "a", "c"],
-        { batchSize: 1, onBatchError: () => undefined },
+        { ...CALL, batchSize: 1, onBatchError: () => undefined },
         insertUsers
       )
     })
@@ -128,7 +142,7 @@ describe("utils/run-batches :: runBatches :: edge", () => {
     const calls: unknown[] = []
 
     deepStrictEqual(
-      await runBatches(db, [], { batchSize: 2 }, (_trx, batch) => {
+      await runBatches(db, [], { ...CALL, batchSize: 2 }, (_trx, batch) => {
         calls.push(batch)
 
         return Promise.resolve(batch)
@@ -140,11 +154,14 @@ describe("utils/run-batches :: runBatches :: edge", () => {
 })
 
 describe("utils/run-batches :: runBatches :: invalid", () => {
-  test("given [a batchSize that is not a positive integer] should [throw a KValidationError]", async () => {
+  test("given [a batchSize that is not a positive integer] should [throw a KValidationError naming the function and the batchSize]", async () => {
     for (const batchSize of [0, -1, 1.5, Number.NaN]) {
       await rejects(
-        runBatches(db, ["a"], { batchSize }, insertUsers),
-        KValidationError
+        runBatches(db, ["a"], { ...CALL, batchSize }, insertUsers),
+        {
+          name: "KValidationError",
+          message: `@asd14/k/createMany: the batchSize must be a positive integer, got ${String(batchSize)}`,
+        }
       )
     }
   })

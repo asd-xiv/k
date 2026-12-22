@@ -3,7 +3,10 @@ export { KError, KNotFoundError, KValidationError } from "./k-error.ts"
 
 export type { K } from "./build-k.ts"
 export type {
+  CallOptions,
   Column,
+  Transform,
+  Fields,
   InsertRow,
   Junction,
   ManyRelation,
@@ -15,17 +18,16 @@ export type {
   Relation,
   Row,
   TableName,
-  Transform,
   UpdateRow,
   ViaRelation,
   Where,
   WhereValue,
 } from "./types.ts"
 export type {
-  Fields,
   FindManyOptions,
   FindOneOptions,
   Include,
   OneIncludeOptions,
   Result,
 } from "./find/find.types.ts"
+export type { KQueryContext } from "./utils/label-query.ts"

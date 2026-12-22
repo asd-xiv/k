@@ -8,9 +8,11 @@ type User = {
 }
 
 // The database sets `id`, so an insert may leave it out
+type NewUser = Omit<User, "id">
+
 declare module "knex/types/tables.js" {
   interface Tables {
-    users: Knex.CompositeTableType<User, Omit<User, "id">>
+    users: Knex.CompositeTableType<User, NewUser>
   }
 }
 
@@ -21,4 +23,4 @@ const usersModel = {
 } satisfies Model<"users">
 
 export { usersModel }
-export type { User }
+export type { NewUser, User }

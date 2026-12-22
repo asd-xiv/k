@@ -1,3 +1,4 @@
+import type { Simplify } from "@asd14/m/types"
 import type { Knex } from "knex"
 
 /**
@@ -38,8 +39,33 @@ type UpdateRow<T extends TableName> =
 // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type
 type NoKeys = Record<never, never>
 
-/** A column of a table */
+/** The union of a table's column names, eg. `"id" | "title"` */
 type Column<T extends TableName> = keyof Row<T> & string
+
+/**
+ * The columns a read or a write returns. A call names at least one: an empty
+ * array infers `F` as `never`, so TypeScript requires a first column
+ */
+type Fields<
+  T extends TableName,
+  F extends Column<T> = Column<T>,
+> = readonly F[] & ([F] extends [never] ? FirstField<T> : unknown)
+
+// Ensure TypeScript blames the typo, not the whole array. A tuple,
+// `[F, ...F[]]`, asks for a first column too, but TypeScript then reports a
+// typo after the first column on the array
+type FirstField<T extends TableName> = { readonly 0: Column<T> }
+
+/**
+ * Pick columns from a row of a table, as `Pick` does from a type
+ *
+ * @example
+ * type Created = PickFromTable<"todos", "id" | "title">
+ * // => { id: number; title: string }
+ */
+type PickFromTable<T extends TableName, F extends Column<T>> = Simplify<
+  Pick<Row<T>, F>
+>
 
 /**
  * Turn a column's value into what the database stores, and back. k skips
@@ -105,7 +131,7 @@ type Relation<S extends TableName> = {
 /**
  * A table's relations, transforms and primary key, as a plain object
  *
- * @see {@link Models} for the object `buildK` receives
+ * @see {@link models} for the object `buildK` receives
  */
 type Model<T extends TableName> = {
   /**
@@ -257,27 +283,40 @@ type CheckOrderBy<T extends TableName, O> = {
   [P in keyof O]: P extends Column<T> ? O[P] : never
 }
 
+/** The options each read and write of k takes */
+type CallOptions = {
+  /**
+   * A string the app picks for the call, eg. a route's name. k puts it in the
+   * `queryContext.k` of each query the call sends
+   */
+  readonly label?: string
+}
+
 export type {
+  CallOptions,
   CheckOrderBy,
   CheckWhere,
   Column,
+  Transform,
   ColumnWhere,
+  Fields,
+  FirstField,
   InsertRow,
   Junction,
   ManyRelation,
   Model,
-  NoKeys,
   Models,
+  NoKeys,
   OneRelation,
   Operators,
   OrderBy,
+  PickFromTable,
   PrimaryKeyOf,
   Relation,
   RelationsOf,
   Row,
   TableName,
   TargetOf,
-  Transform,
   UpdateRow,
   ViaRelation,
   Where,

@@ -2,7 +2,7 @@ import { deepStrictEqual, strictEqual } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 
 let k: K<TestModels>
@@ -22,6 +22,19 @@ describe("find/find-one :: findOne :: valid", () => {
         orderBy: { created_at: "desc" },
       }),
       { title: "Call mom" }
+    )
+  })
+
+  test("given [a label] should [name the call and the label on its query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.findOne("todos", {
+          label: "todo/show",
+          fields: ["id"],
+          where: { id: 1 },
+        })
+      ),
+      [{ fn: "findOne", table: "todos", label: "todo/show" }]
     )
   })
 })

@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 import { KValidationError } from "#self/k-error.ts"
 
@@ -60,6 +60,15 @@ describe("find/find-many :: findMany :: valid", () => {
         limit: 2,
       }),
       [{ meta: { labels: ["home"] } }, { meta: null }]
+    )
+  })
+
+  test("given [a label] should [put the call and the label in its query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.findMany("todos", { label: "feed/list", fields: ["id"], limit: 10 })
+      ),
+      [{ fn: "findMany", table: "todos", label: "feed/list" }]
     )
   })
 })

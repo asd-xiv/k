@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import { buildK } from "#self/build-k.ts"
 import type { K } from "#self/build-k.ts"
 import { KValidationError } from "#self/k-error.ts"
@@ -23,6 +23,7 @@ describe("update/update-many :: updateMany :: valid", () => {
     const rows = await k.updateMany("todos", {
       where: { comments: { some: { author_id: 3 } } },
       data: { status: "done" },
+      fields: ["id"],
     })
 
     deepStrictEqual(toIds(rows), [1, 4])
@@ -36,6 +37,7 @@ describe("update/update-many :: updateMany :: valid", () => {
     const rows = await k.updateMany("todos", {
       where: { status: "open" },
       data: { status: "done" },
+      fields: ["id"],
       batchSize: 3,
     })
 
@@ -59,9 +61,24 @@ describe("update/update-many :: updateMany :: valid", () => {
         await shoutingK.updateMany("todos", {
           where: { title: "Fix bug" },
           data: { title: "Fix the bug" },
+          fields: ["id"],
         })
       ),
       [4]
+    )
+  })
+
+  test("given [a label] should [put the call and the label in its query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.updateMany("todos", {
+          label: "todos/close",
+          where: { comments: { some: { author_id: 3 } } },
+          data: { status: "done" },
+          fields: ["id"],
+        })
+      ),
+      [{ fn: "updateMany", table: "todos", label: "todos/close" }]
     )
   })
 })
@@ -69,9 +86,36 @@ describe("update/update-many :: updateMany :: valid", () => {
 describe("update/update-many :: updateMany :: invalid", () => {
   test("given [an empty where] should [throw a KValidationError, and update no row]", async () => {
     await rejects(
-      k.updateMany("todos", { where: {}, data: { status: "done" } }),
+      k.updateMany("todos", {
+        where: {},
+        data: { status: "done" },
+        fields: ["id"],
+      }),
       KValidationError
     )
     deepStrictEqual(await k.count("todos", { where: { status: "done" } }), 1)
+  })
+
+  test("given [empty fields and a batchSize] should [throw a KValidationError before the first batch, and update no row]", async t => {
+    const onBatchError = t.mock.fn()
+
+    await rejects(
+      k.updateMany("todos", {
+        where: { status: "open" },
+        data: { status: "done" },
+        // @ts-expect-error Fields from outside the types
+        fields: [],
+        batchSize: 1,
+        onBatchError,
+      }),
+      KValidationError
+    )
+    deepStrictEqual(
+      [
+        onBatchError.mock.callCount(),
+        await k.count("todos", { where: { status: "done" } }),
+      ],
+      [0, 1]
+    )
   })
 })

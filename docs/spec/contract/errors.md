@@ -21,7 +21,7 @@ try {
 }
 ```
 
-- Each message names what failed, where, and what fits, see
-  [the Principle](../../SPEC.md#name-what-failed-where-and-what-fits)
+- Each message names what failed, where, and what it accepts, see
+  [the Principle](../../SPEC.md#4--complete-and-actionable-errors)
 - k lets a database error through as the driver throws it, eg. a broken
   constraint

@@ -11,6 +11,10 @@
 | `count(table, { where? })`      | the number of rows that match              |
 | `exists(table, { where })`      | whether a row matches                      |
 
+- `count` and `exists` take a `label` option, and `include` takes it in a 4th
+  argument: `include(table, rows, include, { label })`, see
+  [labels.md](labels.md)
+
 ### Options
 
 ```ts
@@ -26,20 +30,21 @@ await k.findMany("todos", {
 // { id: number; title: string; owner: { name: string } | null; comments: { body: string }[] }[]
 ```
 
-| Option    | `findMany` | `findOne`, `getOne` | a `many` Include | a `one` Include | Means                                                  |
-| :-------- | :--------- | :------------------ | :--------------- | :-------------- | :----------------------------------------------------- |
-| `fields`  | required   | required            | required         | required        | the columns of each row, at least one                  |
-| `where`   | yes        | yes                 | yes              | yes             | see [where.md](where.md)                               |
-| `orderBy` | yes        | yes                 | yes              | -               | `{ [column]: "asc" \| "desc" }`, in order of priority  |
-| `limit`   | required   | -                   | required         | -               | a count, or `Infinity` for every row                   |
-| `offset`  | yes        | -                   | yes              | -               | a count                                                |
-| `include` | yes        | yes                 | yes              | yes             | the Includes by Relation name, each with these options |
+| Option    | `findMany` | `findOne`, `getOne` | a `many` Include | a `one` Include | Means                                                                       |
+| :-------- | :--------- | :------------------ | :--------------- | :-------------- | :-------------------------------------------------------------------------- |
+| `fields`  | required   | required            | required         | required        | the columns of each row, at least one                                       |
+| `where`   | yes        | yes                 | yes              | yes             | see [where.md](where.md)                                                    |
+| `orderBy` | yes        | yes                 | yes              | -               | `{ [column]: "asc" \| "desc" }`, in order of priority                       |
+| `limit`   | required   | -                   | required         | -               | an integer from 0 to `Number.MAX_SAFE_INTEGER`, or `Infinity` for every row |
+| `offset`  | yes        | -                   | yes              | -               | an integer from 0 to `Number.MAX_SAFE_INTEGER`                              |
+| `include` | yes        | yes                 | yes              | yes             | the Includes by Relation name, each with these options                      |
+| `label`   | yes        | yes                 | -                | -               | see [labels.md](labels.md)                                                  |
 
 - Each row contains the `fields` and the Includes, nothing more. k reads the
   Link columns a Relation needs, then removes them
 - A `many` Include's `limit` and `offset` count the related rows of each parent
   row, not of the whole read
-- A read runs one query for its Table, and one per Include, whatever the number
+- A read runs one query for its table, and one per Include, whatever the number
   of rows
 
 ### `include(table, rows, include)`
@@ -59,11 +64,12 @@ await k.include("todos", rows, {
 
 ### Throws
 
-| Given                                                                         | Throws             |
-| :---------------------------------------------------------------------------- | :----------------- |
-| options without `fields`                                                      | `KValidationError` |
-| a `limit` other than a count or `Infinity`, or an `offset` other than a count | `KValidationError` |
-| an `orderBy` direction other than `asc` or `desc`                             | `KValidationError` |
-| an `include` key that names no Relation of the Table                          | `KValidationError` |
-| `include` with rows that lack a Relation's Link column                        | `KValidationError` |
-| `getOne`, and no row matches                                                  | `KNotFoundError`   |
+| Given                                                                                                                                                | Throws             |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| no `fields`, or `fields` other than an array of at least one column name                                                                             | `KValidationError` |
+| no `limit` on `findMany` or a `many` Include                                                                                                         | `KValidationError` |
+| a `limit` or an `offset` the options table above does not accept                                                                                     | `KValidationError` |
+| an `orderBy` direction other than `asc` or `desc`                                                                                                    | `KValidationError` |
+| an `include` key that names no Relation of the table                                                                                                 | `KValidationError` |
+| `include` with a row that lacks a Relation's Link column, or sets it to a value other than a string, number, boolean, bigint, Date, Buffer or `null` | `KValidationError` |
+| `getOne`, and no row matches                                                                                                                         | `KNotFoundError`   |

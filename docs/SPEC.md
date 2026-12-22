@@ -1,5 +1,5 @@
 ---
-version: 0.1.0
+version: 0.3.0
 status: ready
 stage: alpha
 ---
@@ -11,7 +11,74 @@ stage: alpha
 The problem k solves is in [docs/spec/why.md](spec/why.md). Its terms are in
 [docs/spec/vocabulary.md](spec/vocabulary.md).
 
-**🧩 A nested typed read in one declarative call**
+## Table of contents
+
+<!-- vim-markdown-toc GFM -->
+
+- [Principles](#principles)
+  - [1. 🪶 Syntax sugar over knex](#1--syntax-sugar-over-knex)
+  - [2. 🧩 Fully typed](#2--fully-typed)
+  - [3. 🔒 Zero data by default](#3--zero-data-by-default)
+  - [4. 🧭 Complete and actionable errors](#4--complete-and-actionable-errors)
+- [Install](#install)
+- [Pages](#pages)
+- [Non-goals (refuses)](#non-goals-refuses)
+- [Assumptions](#assumptions)
+
+<!-- vim-markdown-toc -->
+
+## Principles
+
+<!-- README.md and the use-asd14-k skill copy the code and the text above the
+'should' rule of each principle, as their features. Update the three together
+-->
+
+### 1. 🪶 Syntax sugar over knex
+
+```ts
+const models = {
+  todos: {
+    relations: {
+      owner: { one: "users", on: ["owner_id", "id"] },
+      comments: { many: "comments", on: ["id", "todo_id"] },
+    },
+  },
+  comments: {
+    relations: {
+      tags: {
+        many: "tags",
+        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+        on: ["id", "slug"],
+      },
+    },
+  },
+} satisfies Models
+```
+
+Model relations are plain object. No classes, no decorators. `k.db` is your knex
+instance and `k.include` adds relations to the rows of any knex query.
+
+k should add only what knex cannot type or nest: Relations, typed results and
+filters by Relation. Anything else stays a knex call.
+
+```text
+k.findMany, k.include → knex → driver
+k.db                  → knex → driver
+```
+
+**Why**:
+
+- knex already writes the SQL of each dialect
+- A reader who knows knex can read the SQL of any k call
+
+**Effects**:
+
+- A query k does not cover runs on `k.db`, and `k.include` adds its Relations,
+  see [Non-goals](#non-goals-refuses)
+- A database error reaches the caller as the driver throws it, see
+  [errors.md](spec/contract/errors.md#contract)
+
+### 2. 🧩 Fully typed
 
 ```ts
 // 10 newest todos Linus commented on, each with its 3 newest comments and
@@ -40,123 +107,85 @@ await k.findMany("todos", {
 // }[]
 ```
 
-It runs on Postgres and SQLite, without raw SQL
+The types check each column, relation and value, at any depth. It runs on
+Postgres and SQLite, without raw SQL
 
-**🔗 Relations as plain objects**
-
-```ts
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
-    },
-  },
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
-    },
-  },
-} satisfies Models
-```
-
-Each relation names the related table: `one`, `many`, or `many` through a
-junction table. No classes, no decorators
-
-**🪶 knex underneath**\
-`k.db` is your knex instance, and `k.include` adds relations to the rows of any
-knex query
-
-## Table of contents
-
-<!-- vim-markdown-toc GFM -->
-
-- [Principles](#principles)
-  - [Add Relations to knex, never hide it](#add-relations-to-knex-never-hide-it)
-  - [Type everything from knex's `Tables`](#type-everything-from-knexs-tables)
-  - [Never let a missing filter match every row](#never-let-a-missing-filter-match-every-row)
-  - [Name what failed, where, and what fits](#name-what-failed-where-and-what-fits)
-- [Install](#install)
-- [Pages](#pages)
-- [Non-goals (refuses)](#non-goals-refuses)
-- [Assumptions](#assumptions)
-
-<!-- vim-markdown-toc -->
-
-## Principles
-
-### Add Relations to knex, never hide it
-
-k should add only what knex cannot type or nest: Relations, typed results and
-filters by Relation. Anything else stays a knex call.
-
-```text
-k.findMany, k.include   ──> knex ──> driver
-k.db                    ──> knex ──> driver
-```
+Every call should take its types from knex's `Tables` interface. k should
+declare no type of its own for a table.
 
 **Why**:
 
-- knex already writes the SQL of each dialect
-- A reader who knows knex can read the SQL of any k call
+- One declaration per table serves k and knex's own query builder
+- A typo fails in the editor, at any depth of a read, instead of in production.
+  Of the tools [why.md](spec/why.md#why-not-another-tool) compares, only k,
+  Kysely and MikroORM catch all 16 of its type mistakes
 
 **Effects**:
 
-- A query k does not cover runs on `k.db`, and `k.include` adds its Relations,
-  see [Non-goals](#non-goals-refuses)
-- A database error reaches the caller as the driver throws it, see
-  [errors.md](spec/contract/errors.md#contract)
-
-### Type everything from knex's `Tables`
-
-k should read each Table's Row from knex's `Tables` interface, and declare no
-type of its own for a Table.
-
-**Why**:
-
-- One declaration per Table serves k and knex's own query builder
-
-**Effects**:
-
-- A Table without a Model works in every function, see
+- The result type of a read holds the `fields` and the Includes it names, at any
+  depth, see [reads.md](spec/contract/reads.md#contract)
+- A table without a Model works in every function, see
   [build-k.md](spec/contract/build-k.md#contract)
 - `create` takes the insert type `Tables` declares, eg. without `id`, see
   [writes.md](spec/contract/writes.md#contract)
-- The types check every column k takes against the Row: in `fields`, `where`,
-  `orderBy`, a Relation's `on` and `transforms`
+- The types check every column k takes against the row type: in `fields`,
+  `where`, `orderBy`, a Relation's `on` and `transforms`
 
-### Never let a missing filter match every row
+### 3. 🔒 Zero data by default
 
-A `where` should never match every row because a value is missing.
+```ts
+await k.updateMany("todos", {
+  where: { owner_id: params.ownerId },
+  data: { status: "done" },
+  fields: ["id"],
+})
+// => [{ id: 4 }, { id: 5 }]
+// or throws a KValidationError when ownerId is undefined, instead of updating
+// every todo
+```
+
+Each read and write names the columns it returns, and each read of many rows a
+`limit`. A missing value throws, instead of matching every row
+
+A call should touch and return only the rows and columns the caller names, and a
+missing value should never widen it.
 
 **Why**:
 
+- Each column and row the caller doesn't use costs the database work, and the
+  network a transfer
+- A route can't pass on a column it didn't ask for, eg. a `password_hash` it
+  forwards to the client
+- A read without a limit grows with its table, so a route that is fast on test
+  data can time out in production
 - A `where` built from an unset value, eg. `{ id: params.id }`, would read,
   update or delete every row
 
 **Effects**:
 
+- Each read and each Include requires `fields`, see
+  [reads.md](spec/contract/reads.md#options)
+- `create`, `createMany`, `updateOne` and `updateMany` require `fields`, see
+  [writes.md](spec/contract/writes.md#contract)
+- `findMany` and each `many` Include require a `limit`, see
+  [reads.md](spec/contract/reads.md#options)
 - A `where` key set to `undefined` throws, see
   [where.md](spec/contract/where.md#throws)
 - `updateMany` and `deleteMany` throw on an empty `where`, see
   [writes.md](spec/contract/writes.md#throws)
 
-### Name what failed, where, and what fits
-
-An error message should let a person or an agent fix the call without reading
-k's code.
+### 4. 🧭 Complete and actionable errors
 
 ```text
-@asd14/k/orderBy: 'todos.created_at' must be 'asc' or 'desc', got 'descending'
+@asd14/k/findMany: 'created_at' in the orderBy of 'todos.comments' must be 'asc' or 'desc', got 'descending'
 ```
 
-It names the function or option that threw, the part at fault, what that part
-accepts, and the value it got. It shows an object as its keys and the type of
-each value, eg. `{ email: String }`, not the values, which a log could expose.
+Each message names the function, the part at fault, what it accepts and the
+value it got, so a person or an agent can fix the call without reading k's code
+
+An error message should hold everything a fix needs, and no value a log could
+expose. A part of a read names the read too, eg. `todos.comments`. An object
+shows as its keys and the type of each value, eg. `{ email: String }`.
 
 **Why**:
 
@@ -165,8 +194,8 @@ each value, eg. `{ email: String }`, not the values, which a log could expose.
 
 **Effects**:
 
-- Each message starts with `@asd14/k/<function or option>:`. The ESLint rule
-  `@asd14/throw-argument-format` checks it
+- Each message starts with `@asd14/k/<function>:`, the function the caller
+  called. The ESLint rule `@asd14/throw-argument-format` checks it
 - A caller tells errors apart by class, see
   [errors.md](spec/contract/errors.md#contract). The wording can change in any
   release, to name the fault better
@@ -194,6 +223,7 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 | [docs/spec/contract/reads.md](spec/contract/reads.md)                         | `findMany`, `findOne`, `getOne`, `include`, `count` and `exists`         |
 | [docs/spec/contract/writes.md](spec/contract/writes.md)                       | `create` to `deleteMany`, and Batches                                    |
 | [docs/spec/contract/errors.md](spec/contract/errors.md)                       | the error classes                                                        |
+| [docs/spec/contract/labels.md](spec/contract/labels.md)                       | the call k puts in the `queryContext` of each query it sends             |
 | [docs/spec/internals/limit-per-parent.md](spec/internals/limit-per-parent.md) | why k limits a `many` Include with a window function, not a lateral join |
 | [docs/spec/ideas/](spec/ideas/)                                               | the ideas for later, one per file                                        |
 | [docs/spec/pending.md](spec/pending.md)                                       | what this version leaves out                                             |
@@ -202,13 +232,13 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 
 - `OR`, `LIKE`, aggregates and joined columns in a result. Read those rows with
   `k.db`, then add their Relations with `k.include`, see
-  [Add Relations to knex, never hide it](#add-relations-to-knex-never-hide-it)
+  [1. 🪶 Syntax sugar over knex](#1--syntax-sugar-over-knex)
 - Schemas, migrations and seeds: knex has them
 - Lazy loading, change tracking and an identity map: k returns plain rows
 - A primary key of more than one column
-- A lateral join for the `limit` of a `many` Include: k sends a window function,
-  which costs less when the Include's `where` keeps few rows, see
-  [limit-per-parent.md](spec/internals/limit-per-parent.md)
+- A lateral join for the `limit` of a `many` Include: k sends a window function.
+  SQLite runs it too, and it searches for the rows a `where` keeps once, not
+  once per parent, see [limit-per-parent.md](spec/internals/limit-per-parent.md)
 
 ## Assumptions
 

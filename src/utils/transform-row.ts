@@ -9,13 +9,14 @@
 const transformRow = (
   fns: Readonly<Record<string, (value: unknown) => unknown>>,
   row: object
-): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(row).map(([column, value]) => {
-      const fn = fns[column]
+): Record<string, unknown> => {
+  const result: Record<string, unknown> = { ...row }
 
-      return [column, fn ? fn(value) : value]
-    })
-  )
+  for (const [column, fn] of Object.entries(fns)) {
+    if (Object.hasOwn(row, column)) result[column] = fn(result[column])
+  }
+
+  return result
+}
 
 export { transformRow }

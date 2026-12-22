@@ -1,7 +1,7 @@
 import { describe, expect, test } from "tstyche"
 
-import type { Models } from "./types.ts"
-import "#self/_test-utils/tables.ts"
+import type { Column, Fields, Models, PickFromTable } from "./types.ts"
+import type { TodoMeta } from "#self/_test-utils/tables.ts"
 
 describe("types :: Models :: invalid", () => {
   test("given [a relation on a column the table lacks] should [fail on the column]", () => {
@@ -69,5 +69,67 @@ describe("types :: Models :: invalid", () => {
         transforms: () => ({ meta: { read: (value: string) => value.length } }),
       },
     } satisfies Models).type.not.toBeAssignableTo<Models>()
+  })
+})
+
+// A function that infers `F` from `fields`, as each read and write does
+declare const toFields: <const F extends Column<"todos">>(
+  fields: Fields<"todos", F>
+) => F
+
+describe("types :: Fields :: valid", () => {
+  test("given [columns of the table] should [infer their union]", () => {
+    expect(toFields(["id", "title"])).type.toBe<"id" | "title">()
+  })
+
+  test("given [an array typed as every column] should [infer every column]", () => {
+    const columns: Column<"todos">[] = ["id"]
+
+    expect(toFields(columns)).type.toBe<Column<"todos">>()
+  })
+})
+
+describe("types :: Fields :: invalid", () => {
+  test("given [an empty array] should [fail]", () => {
+    // @ts-expect-error Property '0' is missing in type '[]'
+    toFields([])
+  })
+
+  test("given [a typo after the first column] should [fail on the typo]", () => {
+    toFields([
+      "id",
+      // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+      "titel",
+    ])
+  })
+
+  test("given [an array of strings] should [fail, since k cannot type the result]", () => {
+    const names: string[] = ["id"]
+
+    // @ts-expect-error Argument of type 'string[]' is not assignable
+    toFields(names)
+  })
+})
+
+describe("types :: PickFromTable :: valid", () => {
+  test("given [columns of the table] should [be an object of those columns]", () => {
+    expect<PickFromTable<"todos", "id" | "title">>().type.toBe<{
+      id: number
+      title: string
+    }>()
+  })
+
+  test("given [a nullable column] should [keep null in its type]", () => {
+    expect<PickFromTable<"todos", "meta">>().type.toBe<{
+      meta: TodoMeta | null
+    }>()
+  })
+})
+
+describe("types :: PickFromTable :: invalid", () => {
+  test("given [a column the table lacks] should [fail on it]", () => {
+    expect<PickFromTable<"todos", "id">>().type.not.toBeInstantiableWith<
+      ["todos", "titel"]
+    >()
   })
 })

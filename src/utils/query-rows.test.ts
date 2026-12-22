@@ -4,8 +4,9 @@ import { after, before, describe, test } from "node:test"
 import type { Knex } from "knex"
 
 import { queryRows } from "./query-rows.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
-import { KError } from "#self/k-error.ts"
+import { buildKnex, buildTestK } from "#self/_test-utils/setup.ts"
+
+const CALL = { fn: "findMany" }
 
 let db: Knex
 
@@ -21,7 +22,8 @@ describe("utils/query-rows :: queryRows :: valid", () => {
       await queryRows(
         db("users")
           .insert({ name: "Ada", email: "ada@example.com" })
-          .returning("name")
+          .returning("name"),
+        CALL
       ),
       [{ name: "Ada" }]
     )
@@ -29,7 +31,39 @@ describe("utils/query-rows :: queryRows :: valid", () => {
 })
 
 describe("utils/query-rows :: queryRows :: invalid", () => {
-  test("given [a query that returns a count] should [throw a KError]", async () => {
-    await rejects(queryRows(db("users").where("id", 0).delete()), KError)
+  test("given [a query that returns a count] should [throw a KError naming the function and what knex returned]", async () => {
+    await rejects(queryRows(db("users").where("id", 0).delete(), CALL), {
+      name: "KError",
+      message:
+        /^@asd14\/k\/findMany: knex must return the rows as an array of plain objects, got Number\./,
+    })
+  })
+
+  test("given [a postProcessResponse that returns class instances] should [throw a KError naming their class]", async () => {
+    class User {
+      readonly name: unknown
+
+      constructor(row: { name?: unknown }) {
+        this.name = row.name
+      }
+    }
+    const classKnex = buildKnex({
+      postProcessResponse: (result: unknown) =>
+        Array.isArray(result)
+          ? result.map((row: { name?: unknown }) => new User(row))
+          : result,
+    })
+
+    try {
+      await rejects(
+        queryRows(classKnex.select(classKnex.raw("'Ada' as name")), CALL),
+        {
+          name: "KError",
+          message: /got Array of User\./,
+        }
+      )
+    } finally {
+      await classKnex.destroy()
+    }
   })
 })

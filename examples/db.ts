@@ -12,7 +12,8 @@ const models = {
   users: usersModel,
 }
 
-const k = buildK({ db: knex(KNEX_CONFIG), models })
+const db = knex(KNEX_CONFIG)
+const k = buildK({ db, models })
 
 type AppK = typeof k
 

@@ -1,11 +1,11 @@
 // The examples of README.md, word for word, on the fixture tables. Update both
 // together
 
-import { deepStrictEqual, strictEqual } from "node:assert"
+import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
-import { buildK, KNotFoundError } from "@asd14/k"
-import type { K, Models } from "@asd14/k"
+import { buildK, KNotFoundError, KValidationError } from "@asd14/k"
+import type { K, KQueryContext, Models } from "@asd14/k"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterEach(() => k.db.destroy())
 
 describe("README :: Features :: valid", () => {
-  test("given [the nested read of the first feature] should [return the todos Linus commented on, in 3 queries]", async () => {
+  test("given [the nested read of Fully typed] should [return the todos Linus commented on, in 3 queries]", async () => {
     let queryCount = 0
     k.db.on("query", () => {
       queryCount += 1
@@ -61,6 +61,40 @@ describe("README :: Features :: valid", () => {
       },
     ])
     strictEqual(queryCount, 3)
+  })
+
+  test("given [the write of Zero data by default] should [return only the id of each row, and throw on an undefined owner]", async () => {
+    const write = (params: { ownerId: number | undefined }) =>
+      k.updateMany("todos", {
+        where: { owner_id: params.ownerId },
+        data: { status: "done" },
+        fields: ["id"],
+      })
+
+    deepStrictEqual(await write({ ownerId: 2 }), [{ id: 4 }, { id: 5 }])
+    await rejects(write({ ownerId: undefined }), KValidationError)
+    strictEqual(await k.count("todos", { where: { status: "done" } }), 3)
+  })
+
+  test("given [the message of Complete and actionable errors] should [be the message of a findMany with a wrong orderBy]", async () => {
+    await rejects(
+      k.findMany("todos", {
+        fields: ["id"],
+        limit: 10,
+        include: {
+          comments: {
+            fields: ["body"],
+            // @ts-expect-error -- the README quotes the message of this value
+            orderBy: { created_at: "descending" },
+            limit: 3,
+          },
+        },
+      }),
+      {
+        message:
+          "@asd14/k/findMany: 'created_at' in the orderBy of 'todos.comments' must be 'asc' or 'desc', got 'descending'",
+      }
+    )
   })
 })
 
@@ -205,15 +239,9 @@ describe("README :: How to :: valid", () => {
           created_at: "2026-02-01",
           meta: null,
         },
+        fields: ["id", "title"],
       }),
-      {
-        id: 6,
-        owner_id: 3,
-        title: "Ship k",
-        status: "open",
-        created_at: "2026-02-01",
-        meta: null,
-      }
+      { id: 6, title: "Ship k" }
     )
     deepStrictEqual(
       await k.createMany("users", {
@@ -221,25 +249,20 @@ describe("README :: How to :: valid", () => {
           { name: "Alan", email: "alan@example.com" },
           { name: "Barbara", email: "barbara@example.com" },
         ],
+        fields: ["id", "name"],
       }),
       [
-        { id: 4, name: "Alan", email: "alan@example.com" },
-        { id: 5, name: "Barbara", email: "barbara@example.com" },
+        { id: 4, name: "Alan" },
+        { id: 5, name: "Barbara" },
       ]
     )
     deepStrictEqual(
       await k.updateOne("todos", {
         where: { id: 2 },
         data: { status: "open" },
+        fields: ["id", "status"],
       }),
-      {
-        id: 2,
-        owner_id: 1,
-        title: "Write report",
-        status: "open",
-        created_at: "2026-01-02",
-        meta: null,
-      }
+      { id: 2, status: "open" }
     )
 
     await k.deleteOne("users", { where: { id: 5 } })
@@ -248,18 +271,9 @@ describe("README :: How to :: valid", () => {
       await k.updateMany("comments", {
         where: { status: "pending" },
         data: { status: "approved" },
+        fields: ["id", "status"],
       }),
-      [
-        {
-          id: 3,
-          todo_id: 1,
-          author_id: 3,
-          parent_id: null,
-          body: "Spam",
-          status: "approved",
-          created_at: "2026-01-01T12:00",
-        },
-      ]
+      [{ id: 3, status: "approved" }]
     )
     strictEqual(
       await k.deleteMany("comments", { where: { author: { name: "Linus" } } }),
@@ -277,6 +291,7 @@ describe("README :: How to :: valid", () => {
           created_at: "2026-02-01",
           meta: null,
         },
+        fields: ["id"],
       })
 
       await trx.create("comments", {
@@ -288,6 +303,7 @@ describe("README :: How to :: valid", () => {
           status: "approved",
           created_at: "2026-02-01T10:00",
         },
+        fields: ["id"],
       })
 
       return created
@@ -439,6 +455,7 @@ describe("README :: How to :: valid", () => {
     await k.updateMany("todos", {
       where: { status: "open" },
       data: { status: "done" },
+      fields: ["id"],
       batchSize: 2,
       onBatchComplete: rows => {
         console.log(`Closed ${rows.length} todos`)
@@ -479,9 +496,65 @@ describe("README :: How to :: valid", () => {
       await documentK.updateOne("tags", {
         where: { slug: "bug" },
         data: { name: "Bugs" },
+        fields: ["slug", "name"],
       }),
       { slug: "bug", name: "Bugs" }
     )
+  })
+
+  test("given [Time each query] should [log the k object of each query, with its duration]", async t => {
+    const log = t.mock.method(console, "log", () => undefined)
+
+    type QueryEvent = {
+      __knexQueryUid: string
+      queryContext?: { k?: KQueryContext }
+    }
+
+    const startTimes = new Map<string, number>()
+
+    const logDuration = (_: unknown, query: QueryEvent) => {
+      const startTime = startTimes.get(query.__knexQueryUid)
+      startTimes.delete(query.__knexQueryUid)
+
+      if (startTime !== undefined && query.queryContext?.k !== undefined) {
+        console.log(query.queryContext.k, performance.now() - startTime)
+      }
+    }
+
+    k.db.on("query", (query: QueryEvent) => {
+      startTimes.set(query.__knexQueryUid, performance.now())
+    })
+    k.db.on("query-response", logDuration)
+    k.db.on("query-error", logDuration)
+
+    await k.findMany("todos", {
+      label: "feed/list",
+      fields: ["title"],
+      limit: 10,
+      include: { comments: { fields: ["body"], limit: 3 } },
+    })
+
+    deepStrictEqual(
+      log.mock.calls.map(
+        ({ arguments: [context, duration] }): [unknown, string] => [
+          context,
+          typeof duration,
+        ]
+      ),
+      [
+        [{ fn: "findMany", table: "todos", label: "feed/list" }, "number"],
+        [
+          {
+            fn: "findMany",
+            table: "todos",
+            include: "comments",
+            label: "feed/list",
+          },
+          "number",
+        ],
+      ]
+    )
+    strictEqual(startTimes.size, 0)
   })
 
   test("given [Handle errors] should [log the message of a KNotFoundError]", async t => {

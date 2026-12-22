@@ -19,7 +19,10 @@ const findTagSlugs = () => k.db("tags").orderBy("slug").pluck("slug")
 describe("build-k :: transaction :: valid", () => {
   test("given [a callback that resolves] should [commit its writes, and return its value]", async () => {
     const value = await k.transaction(async trx => {
-      await trx.create("tags", { data: { slug: "todo", name: "Todo" } })
+      await trx.create("tags", {
+        data: { slug: "todo", name: "Todo" },
+        fields: ["slug"],
+      })
 
       return trx.count("tags")
     })
@@ -31,7 +34,10 @@ describe("build-k :: transaction :: valid", () => {
   test("given [a callback that throws] should [undo its writes, and throw]", async () => {
     await rejects(
       k.transaction(async trx => {
-        await trx.create("tags", { data: { slug: "todo", name: "Todo" } })
+        await trx.create("tags", {
+          data: { slug: "todo", name: "Todo" },
+          fields: ["slug"],
+        })
         await trx.getOne("tags", { fields: ["slug"], where: { slug: "x" } })
       }),
       KNotFoundError
@@ -41,7 +47,10 @@ describe("build-k :: transaction :: valid", () => {
 
   test("given [a transaction inside one that throws] should [undo only its own writes]", async () => {
     await k.transaction(async trx => {
-      await trx.create("tags", { data: { slug: "todo", name: "Todo" } })
+      await trx.create("tags", {
+        data: { slug: "todo", name: "Todo" },
+        fields: ["slug"],
+      })
       await rejects(
         trx.transaction(async nested => {
           await nested.deleteOne("tags", { where: { slug: "idea" } })

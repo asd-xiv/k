@@ -264,4 +264,15 @@ describe("find/find-many :: findMany :: invalid", () => {
       include: { comments: { fields: [], limit: 1 } },
     })
   })
+
+  test("given [a label in an include] should [fail on the label, since only a call takes one]", () => {
+    void k.findMany("todos", {
+      fields: ["id"],
+      limit: 1,
+      include: {
+        // @ts-expect-error Type 'string' is not assignable to type 'never'
+        comments: { label: "feed", fields: ["id"], limit: 1 },
+      },
+    })
+  })
 })

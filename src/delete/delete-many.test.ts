@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 import { KValidationError } from "#self/k-error.ts"
 
@@ -33,6 +33,18 @@ describe("delete/delete-many :: deleteMany :: valid", () => {
         batchSize: 3,
       }),
       4
+    )
+  })
+
+  test("given [a label] should [put the call and the label in its query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.deleteMany("comments", {
+          label: "spam/purge",
+          where: { id: { not: [1, 5, 6] } },
+        })
+      ),
+      [{ fn: "deleteMany", table: "comments", label: "spam/purge" }]
     )
   })
 })

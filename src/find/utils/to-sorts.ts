@@ -1,4 +1,5 @@
 import { KValidationError } from "#self/k-error.ts"
+import { formatShape } from "#self/utils/format-shape.ts"
 import { isDirection } from "#self/utils/limit-per-group.ts"
 import type { Sort } from "#self/utils/limit-per-group.ts"
 
@@ -9,17 +10,29 @@ import type { Sort } from "#self/utils/limit-per-group.ts"
  * @throws {KValidationError} On a direction other than `asc` or `desc`
  *
  * @example
- * toSorts("todos", { created_at: "desc", id: "asc" })
+ * toSorts("todos", { created_at: "desc", id: "asc" }, { fn: "findMany", name: "todos" })
  * // => [
  * //   { column: "todos.created_at", order: "desc" },
  * //   { column: "todos.id", order: "asc" },
  * // ]
  */
-const toSorts = (table: string, orderBy: object = {}): Sort[] =>
+const toSorts = (
+  table: string,
+  orderBy: object = {},
+  {
+    fn,
+    name,
+  }: {
+    /** The k function the caller called, for an error message */
+    readonly fn: string
+    /** The read the `orderBy` sorts, eg. `todos.comments`, for an error message */
+    readonly name: string
+  }
+): Sort[] =>
   Object.entries(orderBy).map(([column, direction]) => {
     if (!isDirection(direction)) {
       throw new KValidationError(
-        `@asd14/k/orderBy: '${table}.${column}' must be 'asc' or 'desc', got '${String(direction)}'`
+        `@asd14/k/${fn}: '${column}' in the orderBy of '${name}' must be 'asc' or 'desc', got ${typeof direction === "string" ? `'${direction}'` : formatShape(direction)}`
       )
     }
 

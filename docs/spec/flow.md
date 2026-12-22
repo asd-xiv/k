@@ -30,33 +30,30 @@ const models = {
   },
 } satisfies Models
 
-const k = buildK({
-  db: knex({ client: "pg", connection: process.env.DATABASE_URL }),
-  models,
-})
+const db = knex({ client: "pg", connection: process.env.DATABASE_URL })
+const k = buildK({ db, models })
 
 await k.findMany("todos", { fields: ["id"], limit: 10 })
 // => []
 
-const ada = await k.create("users", { data: { name: "Ada" } })
-// => { id: 1, name: "Ada" }
+const ada = await k.create("users", { data: { name: "Ada" }, fields: ["id"] })
+// => { id: 1 }
 
 await k.create("todos", {
   data: { owner_id: ada.id, title: "Ship k", status: "open" },
+  fields: ["id", "title"],
 })
-// => { id: 1, owner_id: 1, title: "Ship k", status: "open" }
+// => { id: 1, title: "Ship k" }
 
 await k.createMany("comments", {
   data: [
     { todo_id: 1, author_id: 1, body: "On it" },
     { todo_id: 1, author_id: 1, body: "Done" },
   ],
+  fields: ["id"],
   batchSize: 100,
 })
-// => [
-//   { id: 1, todo_id: 1, author_id: 1, body: "On it" },
-//   { id: 2, todo_id: 1, author_id: 1, body: "Done" },
-// ]
+// => [{ id: 1 }, { id: 2 }]
 
 await k.findMany("todos", {
   fields: ["title"],
@@ -89,23 +86,35 @@ await k.exists("todos", { where: { comments: { none: {} } } })
 // => false
 
 await k.transaction(async trx => {
-  await trx.updateOne("todos", { where: { id: 1 }, data: { status: "done" } })
+  await trx.updateOne("todos", {
+    where: { id: 1 },
+    data: { status: "done" },
+    fields: ["id"],
+  })
   throw new Error("Cancel")
 })
 // rejects with Error: Cancel. Todo 1 stays "open"
 
-await k.updateOne("todos", { where: { id: 1 }, data: { status: "done" } })
-// => { id: 1, owner_id: 1, title: "Ship k", status: "done" }
+await k.updateOne("todos", {
+  where: { id: 1 },
+  data: { status: "done" },
+  fields: ["id", "status"],
+})
+// => { id: 1, status: "done" }
 
-await k.updateMany("comments", { where: { todo_id: 1 }, data: { body: "Edited" } })
+await k.updateMany("comments", {
+  where: { todo_id: 1 },
+  data: { body: "Edited" },
+  fields: ["id", "body"],
+})
 // => [
-//   { id: 1, todo_id: 1, author_id: 1, body: "Edited" },
-//   { id: 2, todo_id: 1, author_id: 1, body: "Edited" },
+//   { id: 1, body: "Edited" },
+//   { id: 2, body: "Edited" },
 // ]
 
 await k.deleteMany("comments", { where: {} })
-// throws KValidationError: @asd14/k/deleteMany: where is empty, which would
-// match every 'comments' row
+// throws KValidationError: @asd14/k/deleteMany: the where of 'comments' is
+// empty, which would match every row
 
 await k.deleteMany("comments", { where: { todo_id: 1 } })
 // => 2

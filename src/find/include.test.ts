@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 import { KValidationError } from "#self/k-error.ts"
 
@@ -171,6 +171,27 @@ describe("find/include :: include :: valid", () => {
       ]
     )
   })
+
+  test("given [a label] should [name the call, the label and the include on each query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.include(
+          "users",
+          [{ id: 1 }],
+          { todos: { fields: ["id"], limit: 1 } },
+          { label: "user/show|todos" }
+        )
+      ),
+      [
+        {
+          fn: "include",
+          table: "users",
+          include: "todos",
+          label: "user/show|todos",
+        },
+      ]
+    )
+  })
 })
 
 describe("find/include :: include :: edge", () => {
@@ -194,13 +215,33 @@ describe("find/include :: include :: edge", () => {
 })
 
 describe("find/include :: include :: invalid", () => {
-  test("given [rows without the column a relation links by] should [throw a KValidationError]", async () => {
+  test("given [rows without the column a relation links by] should [throw a KValidationError naming the column and the row]", async () => {
     const todos = await k.db("todos").select("title").where("id", 1)
 
     await rejects(
       // @ts-expect-error Rows without `id`
       k.include("todos", todos, { comments: { fields: ["body"], limit: 10 } }),
-      KValidationError
+      {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/include: 'todos\.comments' links by 'id', .*got Undefined in rows\[0\]$/,
+      }
+    )
+  })
+
+  test("given [a row that links by a value no query takes] should [throw a KValidationError naming the column, not a where]", async () => {
+    await rejects(
+      k.include(
+        "todos",
+        // @ts-expect-error An id from outside the types
+        [{ id: 1 }, { id: { gt: 1 } }],
+        { comments: { fields: ["body"], limit: 10 } }
+      ),
+      {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/include: 'todos\.comments' links by 'id', .*got \{ gt: Number \} in rows\[1\]$/,
+      }
     )
   })
 
@@ -231,7 +272,7 @@ describe("find/include :: include :: invalid", () => {
     await rejects(
       // @ts-expect-error An include from outside the types
       k.include("users", [{ id: 1 }], { todos: { limit: 1 } }),
-      { name: "KValidationError", message: /got \{ limit: Number \}$/ }
+      { name: "KValidationError", message: /fields of .*, got Undefined$/ }
     )
   })
 

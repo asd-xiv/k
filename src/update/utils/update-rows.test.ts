@@ -14,15 +14,14 @@ before(async () => {
 after(() => context.db.destroy())
 
 describe("update/utils/update-rows :: updateRows :: valid", () => {
-  test("given [data with a transformed column] should [write it with the write transform, and return it with the read transform]", async () => {
+  test("given [data with a transformed column] should [write it with the write transform, and return only the fields, with the read transform]", async () => {
     const rows = await updateRows(context, "todos", {
+      fn: "updateMany",
       query: context.db("todos").where("id", 2),
       data: { meta: { labels: ["late"] } },
+      fields: ["meta"],
     })
 
-    deepStrictEqual(
-      rows.map(row => row["meta"]),
-      [{ labels: ["late"] }]
-    )
+    deepStrictEqual(rows, [{ meta: { labels: ["late"] } }])
   })
 })

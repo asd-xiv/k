@@ -8,7 +8,7 @@
 | Option   | Takes                                                                                                             |
 | :------- | :---------------------------------------------------------------------------------------------------------------- |
 | `db`     | a knex instance of the `pg` or `better-sqlite3` client                                                            |
-| `models` | the Models, keyed by Table. A Table without Relations, Transforms or a primary key other than `id` needs no Model |
+| `models` | the Models, keyed by table. A table without Relations, Transforms or a primary key other than `id` needs no Model |
 
 | Member of `k`                                                                | Is                                                                     |
 | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
@@ -57,22 +57,22 @@ const models = {
 | :----------- | :-------------------------------------------------------------------- | :------ |
 | `primaryKey` | the column `updateOne`, `deleteOne` and a batched write find a row by | `"id"`  |
 | `transforms` | the Transform of each column, by the dialect                          | -       |
-| `relations`  | the Relations of the Table, by name                                   | -       |
+| `relations`  | the Relations of the table, by name                                   | -       |
 
 ### Relations
 
-| Shape                                                                         | A read adds                                    |
-| :---------------------------------------------------------------------------- | :--------------------------------------------- |
-| `{ one: table, on: [column, column] }`                                        | the related row, or `null`                     |
-| `{ many: table, on: [column, column] }`                                       | an array of related rows                       |
-| `{ many: table, via: { table, on: [column, column] }, on: [column, column] }` | an array of related rows, through the Junction |
+| Shape                                                                         | A read adds                                          |
+| :---------------------------------------------------------------------------- | :--------------------------------------------------- |
+| `{ one: table, on: [column, column] }`                                        | the related row, or `null`                           |
+| `{ many: table, on: [column, column] }`                                       | an array of related rows                             |
+| `{ many: table, via: { table, on: [column, column] }, on: [column, column] }` | an array of related rows, through the junction table |
 
-- `on` names a column of this Table, then a column of the related Table
-- `via.on` names the Junction's column that points to this Table, then the one
-  that points to the related Table
-- A Relation names the related Table by string, so Models never import each
+- `on` names a column of this table, then a column of the related table
+- `via.on` names the junction table's column that points to this table, then the
+  one that points to the related table
+- A Relation names the related table by string, so Models never import each
   other
-- The types reject a Relation named after a column of its Table
+- The types reject a Relation named after a column of its table
 
 ### Transforms
 
@@ -88,8 +88,11 @@ once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`.
 
 ```ts
 const todo = await k.transaction(async trx => {
-  const created = await trx.create("todos", { data: todoData })
-  await trx.create("comments", { data: { ...commentData, todo_id: created.id } })
+  const created = await trx.create("todos", { data: todoData, fields: ["id"] })
+  await trx.create("comments", {
+    data: { ...commentData, todo_id: created.id },
+    fields: ["id"],
+  })
   return created
 })
 ```
@@ -107,5 +110,5 @@ const todo = await k.transaction(async trx => {
 | a `db` that is not a knex instance                               | `KValidationError` |
 | a Model that is not an object, or a `primaryKey` not a string    | `KValidationError` |
 | a Relation of none of the 3 [shapes](#relations)                 | `KValidationError` |
-| a Relation with the name of a Link column of its Table           | `KValidationError` |
+| a Relation with the name of a Link column of its table           | `KValidationError` |
 | `transforms` that does not return an object of `{ read, write }` | `KValidationError` |

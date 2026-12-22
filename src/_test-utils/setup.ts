@@ -7,7 +7,7 @@ import { buildK } from "#self/build-k.ts"
 import type { K } from "#self/build-k.ts"
 import { toContext } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
-import type { Column, InsertRow, TableName } from "#self/types.ts"
+import type { Fields, InsertRow, TableName } from "#self/types.ts"
 
 // The `integration-test` script sets it. Not `DATABASE_URL`, since the tests
 // drop tables, and a `DATABASE_URL` set for another project would point them
@@ -18,14 +18,15 @@ const TEST_DB_URL = process.env["K_TEST_DB_URL"]
 const IS_POSTGRES = TEST_DB_URL !== undefined
 
 /** Connect to the Postgres at `K_TEST_DB_URL`, else to an in-memory SQLite */
-const buildKnex = (): Knex =>
+const buildKnex = (config: Partial<Knex.Config> = {}): Knex =>
   TEST_DB_URL === undefined
     ? _buildKnex({
         client: "better-sqlite3",
         connection: { filename: ":memory:" },
         useNullAsDefault: true,
+        ...config,
       })
-    : _buildKnex({ client: "pg", connection: TEST_DB_URL })
+    : _buildKnex({ client: "pg", connection: TEST_DB_URL, ...config })
 
 // Children first, so no foreign key blocks a drop
 const TABLES_BY_DROP_ORDER = [
@@ -96,7 +97,7 @@ const setupSchema = async (db: Knex) => {
 const insert = <T extends TableName>(
   k: K<TestModels>,
   table: T,
-  columns: readonly Column<T>[],
+  columns: Fields<T>,
   rows: readonly (readonly unknown[])[]
 ) =>
   k.createMany(table, {
@@ -105,6 +106,7 @@ const insert = <T extends TableName>(
     data: rows.map(row =>
       Object.fromEntries(columns.map((column, index) => [column, row[index]]))
     ) as InsertRow<T>[],
+    fields: columns,
   })
 
 /**
@@ -210,4 +212,43 @@ const buildTestContext = async ({
   return toContext({ db, models: MODELS })
 }
 
-export { IS_POSTGRES, buildKnex, buildTestContext, buildTestK, setupSchema }
+// The statements knex sends for a transaction, which no call of k labels
+const TRANSACTION_SQL = /^(begin|commit|rollback|savepoint|release)\b/i
+
+/**
+ * Run a call of k, and find the k context of each query it sends, in the
+ * order they start
+ */
+const findQueryContexts = async (
+  db: Knex,
+  call: () => Promise<unknown>
+): Promise<unknown[]> => {
+  const contexts: unknown[] = []
+  const listener = ({
+    sql,
+    queryContext,
+  }: {
+    sql: string
+    queryContext?: { k?: unknown }
+  }) => {
+    if (!TRANSACTION_SQL.test(sql)) contexts.push(queryContext?.k)
+  }
+
+  db.on("query", listener)
+  try {
+    await call()
+  } finally {
+    db.off("query", listener)
+  }
+
+  return contexts
+}
+
+export {
+  IS_POSTGRES,
+  buildKnex,
+  buildTestContext,
+  buildTestK,
+  findQueryContexts,
+  setupSchema,
+}

@@ -4,10 +4,17 @@ import type {
   Include,
   Result,
 } from "./find.types.ts"
-import { findRows } from "./utils/find-rows.ts"
+import { runReadPlan } from "./utils/run-read-plan.ts"
+import { toReadPlan } from "./utils/to-read-plan.ts"
 import type { Context } from "#self/context.ts"
 import { KNotFoundError } from "#self/k-error.ts"
-import type { Column, Models, NoKeys, TableName } from "#self/types.ts"
+import type {
+  CallOptions,
+  Column,
+  Models,
+  NoKeys,
+  TableName,
+} from "#self/types.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
 
 const bindGetOne =
@@ -18,13 +25,15 @@ const bindGetOne =
     const I extends Include<M, T> = NoKeys,
   >(
     table: T,
-    options: FindOneOptions<M, T, F, I & CheckInclude<M, T, I>>
+    options: FindOneOptions<M, T, F, I & CheckInclude<M, T, I>> & CallOptions
   ): Promise<Result<M, T, { fields: F[]; include: I }>> => {
-    const [row] = await findRows(
-      context,
-      table,
-      { ...options, limit: 1 },
-      { fn: "getOne" }
+    const [row] = await runReadPlan(
+      toReadPlan(
+        context,
+        table,
+        { ...options, limit: 1 },
+        { fn: "getOne", label: options.label }
+      )
     )
 
     if (row === undefined) {
@@ -33,8 +42,8 @@ const bindGetOne =
       )
     }
 
-    // The database returns the rows knex's `Tables` declares, which
-    // TypeScript cannot follow
+    // k builds each row from `fields` and `include`, the shape `Result`
+    // declares, which TypeScript cannot follow
     return row as Result<M, T, { fields: F[]; include: I }>
   }
 

@@ -25,7 +25,7 @@ const getId = (
   }
 
   throw new KValidationError(
-    `@asd14/k/${fn}: where must name only the primary key '${primaryKey}' of '${table}', with a string or a number, got ${formatShape(where)}`
+    `@asd14/k/${fn}: the where of '${table}' must name only the primary key '${primaryKey}', set to a string or a number, got ${formatShape(where)}`
   )
 }
 

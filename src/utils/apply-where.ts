@@ -2,6 +2,7 @@ import { isPlainObject } from "@asd14/m"
 import type { Knex } from "knex"
 
 import { formatShape } from "./format-shape.ts"
+import { isValue } from "./is-value.ts"
 import { readModel } from "#self/context.ts"
 import type { Context, RuntimeRelation } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
@@ -11,44 +12,46 @@ const OPERATORS = { gt: ">", gte: ">=", lt: "<", lte: "<=" } as const
 const isOperator = (input: string): input is keyof typeof OPERATORS =>
   Object.hasOwn(OPERATORS, input)
 
-const isValue = (input: unknown): input is Knex.Value =>
-  input === null ||
-  typeof input === "string" ||
-  typeof input === "number" ||
-  typeof input === "boolean" ||
-  typeof input === "bigint" ||
-  input instanceof Date ||
-  input instanceof Uint8Array
+/** Where a key sits, for an error message */
+type WherePlace = {
+  /** The k function the caller called */
+  readonly fn: string
+  /** The read the `where` filters, eg. `todos.comments` */
+  readonly name: string
+  /** The path of the key in the `where`, eg. `comments.some.author_id` */
+  readonly key: string
+}
 
-const toValue = (column: string, input: unknown): Knex.Value => {
+const toValue = (place: WherePlace, input: unknown): Knex.Value => {
   if (input === undefined) {
     throw new KValidationError(
-      `@asd14/k/where: '${column}' is undefined. Remove the key, or pass null to match NULL`
+      `@asd14/k/${place.fn}: '${place.key}' in the where of '${place.name}' is undefined. Remove the key, or pass null to match NULL`
     )
   }
 
   if (!isValue(input)) {
     throw new KValidationError(
-      `@asd14/k/where: '${column}' must be a string, number, boolean, bigint, Date, Buffer, null or an array of them, got '${typeof input}'`
+      `@asd14/k/${place.fn}: '${place.key}' in the where of '${place.name}' must be a string, number, boolean, bigint, Date, Buffer, null or an array of them, got ${formatShape(input)}`
     )
   }
 
   return input
 }
 
-const toValues = (column: string, input: unknown[]): Knex.Value[] =>
-  input.map(item => toValue(column, item))
+const toValues = (place: WherePlace, input: unknown[]): Knex.Value[] =>
+  input.map(item => toValue(place, item))
 
 const applyNot = (
   query: Knex.QueryBuilder,
   column: string,
-  input: unknown
+  input: unknown,
+  place: WherePlace
 ): Knex.QueryBuilder => {
   if (input === null) return query.whereNotNull(column)
   if (Array.isArray(input))
-    return query.whereNotIn(column, toValues(column, input))
+    return query.whereNotIn(column, toValues(place, input))
 
-  return query.where(column, "<>", toValue(column, input))
+  return query.where(column, "<>", toValue(place, input))
 }
 
 /**
@@ -60,21 +63,21 @@ const applyNot = (
 const applyColumnWhere = (
   query: Knex.QueryBuilder,
   column: string,
-  input: unknown
+  input: unknown,
+  place: WherePlace
 ): Knex.QueryBuilder => {
   if (input === null) return query.whereNull(column)
-  if (Array.isArray(input))
-    return query.whereIn(column, toValues(column, input))
-  if (!isPlainObject(input)) return query.where(column, toValue(column, input))
+  if (Array.isArray(input)) return query.whereIn(column, toValues(place, input))
+  if (!isPlainObject(input)) return query.where(column, toValue(place, input))
 
   for (const [operator, operand] of Object.entries(input)) {
     if (operator === "not") {
-      applyNot(query, column, operand)
+      applyNot(query, column, operand, place)
     } else if (isOperator(operator)) {
-      query.where(column, OPERATORS[operator], toValue(column, operand))
+      query.where(column, OPERATORS[operator], toValue(place, operand))
     } else {
       throw new KValidationError(
-        `@asd14/k/where: unknown operator '${operator}' on '${column}'. Use gt, gte, lt, lte or not`
+        `@asd14/k/${place.fn}: an operator of '${place.key}' in the where of '${place.name}' must be gt, gte, lt, lte or not, got '${operator}'`
       )
     }
   }
@@ -123,17 +126,16 @@ const buildExists = (
  * @throws {KValidationError} On any other shape
  */
 const toRelationFilter = (
-  table: string,
-  key: string,
   relation: RuntimeRelation,
-  input: unknown
+  input: unknown,
+  place: WherePlace
 ): { isNone: boolean; filter: object } => {
   if (!relation.isMany) {
     if (input === null) return { isNone: true, filter: {} }
     if (isPlainObject(input)) return { isNone: false, filter: input }
 
     throw new KValidationError(
-      `@asd14/k/where: relation '${table}.${key}' must be an object or null, got ${formatShape(input)}`
+      `@asd14/k/${place.fn}: '${place.key}' in the where of '${place.name}' must be an object or null, got ${formatShape(input)}`
     )
   }
 
@@ -151,7 +153,7 @@ const toRelationFilter = (
   }
 
   throw new KValidationError(
-    `@asd14/k/where: relation '${table}.${key}' must be { some: where } or { none: where }, got ${formatShape(input)}`
+    `@asd14/k/${place.fn}: '${place.key}' in the where of '${place.name}' must be { some: where } or { none: where }, got ${formatShape(input)}`
   )
 }
 
@@ -169,31 +171,48 @@ const applyWhere = (
   query: Knex.QueryBuilder,
   table: string,
   where: object,
-  // The name the query gives `table`, and the prefix of the aliases of its
-  // relations, so each level of a nested filter has aliases of its own
   {
+    fn,
+    name,
     qualifier = table,
     prefix = "k_",
-  }: { qualifier?: string; prefix?: string } = {}
+    path = "",
+  }: Pick<WherePlace, "fn" | "name"> & {
+    // The name the query gives `table`
+    readonly qualifier?: string
+    // The prefix of the aliases of its relations, so each level of a nested
+    // filter has aliases of its own
+    readonly prefix?: string
+    // The keys of the filters above, eg. `comments.some.`
+    readonly path?: string
+  }
 ): Knex.QueryBuilder => {
   const { relations } = readModel(context, table)
 
   for (const [key, input] of Object.entries(where)) {
     const relation = relations[key]
+    const place = { fn, name, key: `${path}${key}` }
 
     if (relation === undefined) {
-      applyColumnWhere(query, `${qualifier}.${key}`, input)
+      applyColumnWhere(query, `${qualifier}.${key}`, input, place)
       continue
     }
 
-    const { isNone, filter } = toRelationFilter(table, key, relation, input)
+    const { isNone, filter } = toRelationFilter(relation, input, place)
     const related = `${prefix}${key}`
+    const quantifier = isNone ? "none" : "some"
     const subquery = applyWhere(
       context,
       buildExists(context.db, relation, { related, qualifier }),
       relation.table,
       filter,
-      { qualifier: related, prefix: `${related}_` }
+      {
+        fn,
+        name,
+        qualifier: related,
+        prefix: `${related}_`,
+        path: relation.isMany ? `${place.key}.${quantifier}.` : `${place.key}.`,
+      }
     )
 
     if (isNone) {
@@ -206,4 +225,4 @@ const applyWhere = (
   return query
 }
 
-export { applyColumnWhere, applyWhere }
+export { applyWhere }

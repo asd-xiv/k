@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 import { KNotFoundError } from "#self/k-error.ts"
 
@@ -22,6 +22,19 @@ describe("find/get-one :: getOne :: valid", () => {
         where: { slug: "bug" },
       }),
       { name: "Bug" }
+    )
+  })
+
+  test("given [a label] should [name the call and the label on its query]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.getOne("todos", {
+          label: "todo/show",
+          fields: ["id"],
+          where: { id: 1 },
+        })
+      ),
+      [{ fn: "getOne", table: "todos", label: "todo/show" }]
     )
   })
 })

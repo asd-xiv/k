@@ -1,7 +1,7 @@
 import type { Knex } from "knex"
 
 import { toContext } from "./context.ts"
-import type { Context } from "./context.ts"
+import type { Context, KnexInstance } from "./context.ts"
 import { bindCount } from "./count/count.ts"
 import type { CountFn } from "./count/count.ts"
 import { bindExists } from "./count/exists.ts"
@@ -109,6 +109,9 @@ const bindK = <M extends Models>(context: Context): K<M> => ({
  * function takes a table name, and types its options and its result from
  * knex's `Tables`
  *
+ * Written inside the `buildK` call, `knex()` costs the type checker ~27,000
+ * type instantiations
+ *
  * @throws {KValidationError} On a model k cannot read, eg. a relation without
  *   `on`
  *
@@ -116,8 +119,10 @@ const bindK = <M extends Models>(context: Context): K<M> => ({
  * import knex from "knex"
  * import { buildK } from "@asd14/k"
  *
+ * const db = knex({ client: "pg", connection: process.env.DATABASE_URL })
+ *
  * const k = buildK({
- *   db: knex({ client: "pg", connection: process.env.DATABASE_URL }),
+ *   db,
  *   models: {
  *     todos: { relations: { comments: { many: "comments", on: ["id", "todo_id"] } } },
  *   },
@@ -134,7 +139,7 @@ const buildK = <const M extends Models = NoKeys>({
   db,
   models,
 }: {
-  readonly db: Knex
+  readonly db: KnexInstance
   readonly models?: M
 }): K<M> => bindK<M>(toContext({ db, models }))
 

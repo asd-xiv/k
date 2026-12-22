@@ -1,9 +1,10 @@
-import { deepStrictEqual } from "node:assert"
+import { deepStrictEqual, rejects } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
+import { KValidationError } from "#self/k-error.ts"
 
 let k: K<TestModels>
 
@@ -22,8 +23,56 @@ describe("create/create-many :: createMany :: valid", () => {
     ]
 
     deepStrictEqual(
-      await k.createMany("tags", { data: tags, batchSize: 2 }),
+      await k.createMany("tags", {
+        data: tags,
+        fields: ["slug", "name"],
+        batchSize: 2,
+      }),
       tags
+    )
+  })
+
+  test("given [a label and a batchSize] should [name the call and the label on the query of each batch]", async () => {
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.createMany("tags", {
+          label: "tags/import",
+          data: [
+            { slug: "d", name: "D" },
+            { slug: "e", name: "E" },
+          ],
+          fields: ["slug"],
+          batchSize: 1,
+        })
+      ),
+      [
+        { fn: "createMany", table: "tags", label: "tags/import" },
+        { fn: "createMany", table: "tags", label: "tags/import" },
+      ]
+    )
+  })
+})
+
+describe("create/create-many :: createMany :: invalid", () => {
+  test("given [empty fields and a batchSize] should [throw a KValidationError before the first batch, and insert no row]", async t => {
+    const onBatchError = t.mock.fn()
+
+    await rejects(
+      k.createMany("tags", {
+        data: [{ slug: "f", name: "F" }],
+        // @ts-expect-error Fields from outside the types
+        fields: [],
+        batchSize: 1,
+        onBatchError,
+      }),
+      KValidationError
+    )
+    deepStrictEqual(
+      [
+        onBatchError.mock.callCount(),
+        await k.count("tags", { where: { slug: "f" } }),
+      ],
+      [0, 0]
     )
   })
 })

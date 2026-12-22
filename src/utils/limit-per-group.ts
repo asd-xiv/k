@@ -1,6 +1,7 @@
 import type { Knex } from "knex"
 
 import { KValidationError } from "#self/k-error.ts"
+import { formatShape } from "#self/utils/format-shape.ts"
 
 type Direction = "asc" | "desc"
 
@@ -24,6 +25,7 @@ const isDirection = (input: unknown): input is Direction =>
  * @example
  * // The 10 newest comments of each todo
  * limitPerGroup(db, db("comments").select("id", "todo_id"), {
+ *   fn: "findMany",
  *   groupBy: "comments.todo_id",
  *   orderBy: [{ column: "comments.created_at", order: "desc" }],
  *   limit: 10,
@@ -34,27 +36,32 @@ const limitPerGroup = (
   db: Knex,
   query: Knex.QueryBuilder,
   {
+    fn,
     groupBy,
     orderBy,
     limit,
     offset,
   }: {
+    fn: string
     groupBy: string
     orderBy: readonly Sort[]
     limit: number
     offset: number
   }
 ): Knex.QueryBuilder => {
-  // The direction goes into the SQL as it is, so only `asc` or `desc` pass
-  const sorts = orderBy.map(({ column, order }) => {
-    if (!isDirection(order)) {
-      throw new KValidationError(
-        `@asd14/k/orderBy: '${column}' must be 'asc' or 'desc', got '${String(order)}'`
-      )
-    }
+  // The direction goes into the SQL as it is, so only `asc` or `desc` pass,
+  // even from a caller without types
+  const sorts = orderBy.map(
+    ({ column, order }: { column: string; order: unknown }) => {
+      if (!isDirection(order)) {
+        throw new KValidationError(
+          `@asd14/k/${fn}: '${column}' in the orderBy must be 'asc' or 'desc', got ${typeof order === "string" ? `'${order}'` : formatShape(order)}`
+        )
+      }
 
-    return `?? ${order}`
-  })
+      return `?? ${order}`
+    }
+  )
   const orderSql = sorts.length === 0 ? "" : ` order by ${sorts.join(", ")}`
 
   query.select(

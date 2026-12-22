@@ -1,13 +1,12 @@
 import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { Todo } from "#self/_test-utils/tables.ts"
 import type { K } from "#self/build-k.ts"
 
 declare const k: K<TestModels>
 
 describe("create/create :: create :: valid", () => {
-  test("given [data without the generated id] should [return the whole row]", async () => {
+  test("given [data without the generated id, and fields] should [return only those columns]", async () => {
     expect(
       await k.create("todos", {
         data: {
@@ -17,14 +16,36 @@ describe("create/create :: create :: valid", () => {
           created_at: "2026-02-01",
           meta: null,
         },
+        fields: ["id", "title"],
       })
-    ).type.toBe<Todo>()
+    ).type.toBe<{ id: number; title: string }>()
   })
 })
 
 describe("create/create :: create :: invalid", () => {
   test("given [data without a required column] should [fail]", () => {
     // @ts-expect-error Property 'slug' is missing in type '{ name: string; }'
-    void k.create("tags", { data: { name: "Bug" } })
+    void k.create("tags", { data: { name: "Bug" }, fields: ["slug"] })
+  })
+
+  test("given [no fields] should [fail]", () => {
+    // @ts-expect-error Property 'fields' is missing
+    void k.create("tags", { data: { slug: "bug", name: "Bug" } })
+  })
+
+  test("given [empty fields] should [fail]", () => {
+    void k.create("tags", {
+      data: { slug: "bug", name: "Bug" },
+      // @ts-expect-error Property '0' is missing in type '[]'
+      fields: [],
+    })
+  })
+
+  test("given [a typo in fields] should [fail on the typo]", () => {
+    void k.create("tags", {
+      data: { slug: "bug", name: "Bug" },
+      // @ts-expect-error Type '"nam"' is not assignable to type 'Column<"tags">'. Did you mean '"name"'?
+      fields: ["nam"],
+    })
   })
 })

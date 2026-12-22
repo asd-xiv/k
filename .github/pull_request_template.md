@@ -3,7 +3,7 @@ Before submitting your PR:
 - Name the PR using [conventional commits](https://www.conventionalcommits.org)
   (enforced by CI). The scope is a folder in `src/`, eg. `feat(find): …`
 - Check that knex cannot do it already: k adds only what knex cannot type or
-  nest, see "Add Relations to knex, never hide it" in `docs/SPEC.md`
+  nest, see "1. 🪶 Syntax sugar over knex" in `docs/SPEC.md`
 
 ---
 

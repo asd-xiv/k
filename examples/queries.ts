@@ -81,6 +81,7 @@ const todo = await k.transaction(async trx => {
       created_at: "2026-02-01",
       meta: null,
     },
+    fields: ["id"],
   })
 
   await trx.create("comments", {
@@ -92,6 +93,7 @@ const todo = await k.transaction(async trx => {
       status: "approved",
       created_at: "2026-02-01T10:00",
     },
+    fields: ["id"],
   })
 
   return created

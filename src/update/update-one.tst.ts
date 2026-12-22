@@ -1,19 +1,19 @@
 import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { Tag } from "#self/_test-utils/tables.ts"
 import type { K } from "#self/build-k.ts"
 
 declare const k: K<TestModels>
 
 describe("update/update-one :: updateOne :: valid", () => {
-  test("given [the primary key of the model] should [return the whole row]", async () => {
+  test("given [the primary key of the model, and fields] should [return only those columns]", async () => {
     expect(
       await k.updateOne("tags", {
         where: { slug: "bug" },
         data: { name: "Bugs" },
+        fields: ["name"],
       })
-    ).type.toBe<Tag>()
+    ).type.toBe<{ name: string }>()
   })
 })
 
@@ -23,6 +23,7 @@ describe("update/update-one :: updateOne :: invalid", () => {
       // @ts-expect-error Object literal may only specify known properties, and 'name' does not exist in type 'Pick<Tag, "slug">'
       where: { name: "Bug" },
       data: { name: "Bugs" },
+      fields: ["name"],
     })
   })
 })

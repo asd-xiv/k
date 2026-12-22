@@ -41,24 +41,24 @@ type CommentTag = {
 }
 
 // The database generates the ids
-type Insertable<T extends { id: number }> = Omit<T, "id"> & { id?: number }
+type InsertRow<T extends { id: number }> = Omit<T, "id"> & { id?: number }
 
 declare module "knex/types/tables.js" {
   interface Tables {
     users: Knex.CompositeTableType<
       User,
-      Insertable<User>,
-      Partial<Insertable<User>>
+      InsertRow<User>,
+      Partial<InsertRow<User>>
     >
     todos: Knex.CompositeTableType<
       Todo,
-      Insertable<Todo>,
-      Partial<Insertable<Todo>>
+      InsertRow<Todo>,
+      Partial<InsertRow<Todo>>
     >
     comments: Knex.CompositeTableType<
       Comment,
-      Insertable<Comment>,
-      Partial<Insertable<Comment>>
+      InsertRow<Comment>,
+      Partial<InsertRow<Comment>>
     >
     tags: Tag
     comment_tags: CommentTag

@@ -1,5 +1,6 @@
 import type { Context } from "#self/context.ts"
 import type {
+  CallOptions,
   Models,
   PrimaryKeyOf,
   Row,
@@ -15,16 +16,15 @@ const bindDeleteMany =
     table: T,
     {
       where,
+      label,
       ...batchOptions
-    }: { readonly where: Where<M, T> } & BatchOptions<
-      Row<T>[PrimaryKeyOf<M, T>],
-      number
-    >
+    }: { readonly where: Where<M, T> } & CallOptions &
+      BatchOptions<Row<T>[PrimaryKeyOf<M, T>], number>
   ): Promise<number> => {
     const counts = await writeMatching(
       context,
       table,
-      { fn: "deleteMany", where, ...batchOptions },
+      { fn: "deleteMany", label, where, ...batchOptions },
       async query => {
         const count: unknown = await query.delete()
 

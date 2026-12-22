@@ -2,6 +2,7 @@ import { splitInGroupsOf } from "@asd14/m"
 import type { Knex } from "knex"
 
 import { KValidationError } from "#self/k-error.ts"
+import { formatShape } from "#self/utils/format-shape.ts"
 
 /**
  * Write in batches of `batchSize` items, one statement each. Without
@@ -38,7 +39,12 @@ type BatchOptions<I, R> =
 const runBatches = async <I, R>(
   db: Knex,
   items: readonly I[],
-  { batchSize, onBatchComplete, onBatchError }: BatchOptions<I, R>,
+  {
+    fn,
+    batchSize,
+    onBatchComplete,
+    onBatchError,
+  }: BatchOptions<I, R> & { readonly fn: string },
   write: (db: Knex, batch: I[]) => Promise<R>
 ): Promise<R[]> => {
   if (
@@ -46,7 +52,7 @@ const runBatches = async <I, R>(
     (!Number.isInteger(batchSize) || batchSize < 1)
   ) {
     throw new KValidationError(
-      `@asd14/k/batchSize: must be a positive integer, got '${String(batchSize)}'`
+      `@asd14/k/${fn}: the batchSize must be a positive integer, got ${typeof batchSize === "number" ? String(batchSize) : formatShape(batchSize)}`
     )
   }
 

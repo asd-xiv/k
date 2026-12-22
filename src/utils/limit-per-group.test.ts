@@ -7,7 +7,8 @@ import { limitPerGroup } from "./limit-per-group.ts"
 import type { Sort } from "./limit-per-group.ts"
 import { queryRows } from "./query-rows.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
-import { KValidationError } from "#self/k-error.ts"
+
+const CALL = { fn: "findMany" }
 
 let db: Knex
 
@@ -24,7 +25,12 @@ const findRanked = async (options: {
 }) => {
   const query = db("comments").select("id", "todo_id")
   const rows = await queryRows(
-    limitPerGroup(db, query, { groupBy: "comments.todo_id", ...options })
+    limitPerGroup(db, query, {
+      fn: "findMany",
+      groupBy: "comments.todo_id",
+      ...options,
+    }),
+    CALL
   )
 
   // The rows come in rank order. Within a rank, the order of the groups is
@@ -93,11 +99,13 @@ describe("utils/limit-per-group :: limitPerGroup :: valid", () => {
   test("given [rows of several groups] should [return them in rank order]", async () => {
     const rows = await queryRows(
       limitPerGroup(db, db("comments").select("id"), {
+        fn: "findMany",
         groupBy: "comments.todo_id",
         orderBy: [{ column: "comments.id", order: "asc" }],
         limit: Infinity,
         offset: 0,
-      })
+      }),
+      CALL
     )
     const ranks = rows.map(row => Number(row["k_rank"]))
 
@@ -126,10 +134,11 @@ describe("utils/limit-per-group :: limitPerGroup :: edge", () => {
 })
 
 describe("utils/limit-per-group :: limitPerGroup :: invalid", () => {
-  test("given [a direction other than asc or desc] should [throw a KValidationError]", () => {
+  test("given [a direction other than asc or desc] should [throw a KValidationError naming the function and the column]", () => {
     throws(
       () =>
         limitPerGroup(db, db("comments"), {
+          fn: "findMany",
           groupBy: "comments.todo_id",
           orderBy: [
             {
@@ -141,7 +150,11 @@ describe("utils/limit-per-group :: limitPerGroup :: invalid", () => {
           limit: 1,
           offset: 0,
         }),
-      KValidationError
+      {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/findMany: 'comments\.id' in the orderBy .*got 'desc; drop table comments'$/,
+      }
     )
   })
 })

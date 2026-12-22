@@ -2,7 +2,7 @@ import { deepStrictEqual, rejects } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK } from "#self/_test-utils/setup.ts"
+import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { K } from "#self/build-k.ts"
 import { KNotFoundError } from "#self/k-error.ts"
 
@@ -22,6 +22,20 @@ describe("delete/delete-one :: deleteOne :: valid", () => {
       "bug",
       "question",
     ])
+  })
+
+  test("given [a label] should [name the call and the label on its query]", async () => {
+    await k.create("tags", {
+      data: { slug: "spam", name: "Spam" },
+      fields: ["slug"],
+    })
+
+    deepStrictEqual(
+      await findQueryContexts(k.db, () =>
+        k.deleteOne("tags", { label: "tag/delete", where: { slug: "spam" } })
+      ),
+      [{ fn: "deleteOne", table: "tags", label: "tag/delete" }]
+    )
   })
 })
 

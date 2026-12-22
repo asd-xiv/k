@@ -35,9 +35,17 @@ type RuntimeModel = {
   readonly writers: Readonly<Record<string, ColumnFn>>
 }
 
+/**
+ * A knex instance, typed as `knex()` returns it. The app's instance then has
+ * the type `buildK` takes, so TypeScript skips comparing two `Knex` types, a
+ * check that costs ~27,000 type instantiations the first time
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the type argument `knex()` returns
+type KnexInstance = Knex<any, unknown[]>
+
 /** What each function of k runs on: a knex instance and the models */
 type Context = {
-  readonly db: Knex
+  readonly db: KnexInstance
   readonly models: Readonly<Record<string, RuntimeModel>>
 }
 
@@ -180,7 +188,7 @@ const toRuntimeModel = (
  * Read the dialect knex was built for, eg. `"postgresql"` for `pg` or
  * `"sqlite3"` for `better-sqlite3`
  */
-const getDialect = (db: Knex): string => {
+const getDialect = (db: KnexInstance): string => {
   const client: unknown = db.client
 
   if (
@@ -200,7 +208,7 @@ const toContext = ({
   db,
   models = {},
 }: {
-  db: Knex
+  db: KnexInstance
   models?: object
 }): Context => {
   const dialect = getDialect(db)
@@ -221,4 +229,11 @@ const readModel = (context: Context, table: string): RuntimeModel =>
   context.models[table] ?? DEFAULT_MODEL
 
 export { readModel, toContext }
-export type { ColumnFn, Context, RuntimeModel, RuntimeRelation, RuntimeRow }
+export type {
+  ColumnFn,
+  Context,
+  KnexInstance,
+  RuntimeModel,
+  RuntimeRelation,
+  RuntimeRow,
+}

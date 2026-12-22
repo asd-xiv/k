@@ -21,15 +21,20 @@ const TODO = {
 }
 
 describe("create/utils/insert-rows :: insertRows :: valid", () => {
-  test("given [rows with a transformed column] should [write it with the write transform, and return it with the read transform]", async () => {
+  test("given [rows with a transformed column] should [write it with the write transform, and return the fields with the read transform]", async () => {
     deepStrictEqual(
-      await insertRows(context, "todos", [
-        { ...TODO, meta: { labels: ["work"] } },
-        { ...TODO, meta: null },
-      ]),
+      await insertRows(
+        context,
+        "todos",
+        [
+          { ...TODO, meta: { labels: ["work"] } },
+          { ...TODO, meta: null },
+        ],
+        { fn: "createMany", fields: ["id", "meta"] }
+      ),
       [
-        { id: 6, ...TODO, meta: { labels: ["work"] } },
-        { id: 7, ...TODO, meta: null },
+        { id: 6, meta: { labels: ["work"] } },
+        { id: 7, meta: null },
       ]
     )
   })

@@ -2,18 +2,20 @@
 
 ## Contract
 
-| Function                                                  | Returns                            |
-| :-------------------------------------------------------- | :--------------------------------- |
-| `create(table, { data })`                                 | the row, as the database stored it |
-| `createMany(table, { data, ...batch })`                   | the rows                           |
-| `updateOne(table, { where: { [primaryKey]: id }, data })` | the row                            |
-| `updateMany(table, { where, data, ...batch })`            | the rows                           |
-| `deleteOne(table, { where: { [primaryKey]: id } })`       | nothing                            |
-| `deleteMany(table, { where, ...batch })`                  | the number of rows it deleted      |
+| Function                                                          | Returns                                            |
+| :---------------------------------------------------------------- | :------------------------------------------------- |
+| `create(table, { data, fields })`                                 | the `fields` of the row, as the database stored it |
+| `createMany(table, { data, fields, ...batch })`                   | the `fields` of each row                           |
+| `updateOne(table, { where: { [primaryKey]: id }, data, fields })` | the `fields` of the row                            |
+| `updateMany(table, { where, data, fields, ...batch })`            | the `fields` of each row                           |
+| `deleteOne(table, { where: { [primaryKey]: id } })`               | nothing                                            |
+| `deleteMany(table, { where, ...batch })`                          | the number of rows it deleted                      |
 
-- `data` has the insert type of the Table in `create` and `createMany`, and the
+- `data` has the insert type of the table in `create` and `createMany`, and the
   update type in `updateOne` and `updateMany`
 - k writes only the keys `data` contains
+- The database sends back only the `fields` of each row, through `RETURNING`
+- Each function takes a `label` option, see [labels.md](labels.md)
 
 ### Batches
 
@@ -50,4 +52,7 @@ await k.deleteMany("todos", {
 | `updateMany` or `deleteMany` with an empty `where`                                                                       | `KValidationError` |
 | `updateOne` or `deleteOne` with a `where` of other keys than the primary key, or a value other than a string or a number | `KValidationError` |
 | a `batchSize` other than a positive integer                                                                              | `KValidationError` |
+| no `fields`, or `fields` other than an array of at least one column name                                                 | `KValidationError` |
 | `updateOne` or `deleteOne`, and no row has the id                                                                        | `KNotFoundError`   |
+
+- Each `KValidationError` throws before the first Batch

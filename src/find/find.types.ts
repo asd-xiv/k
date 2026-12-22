@@ -4,6 +4,8 @@ import type {
   CheckOrderBy,
   CheckWhere,
   Column,
+  Fields,
+  FirstField,
   Models,
   NoKeys,
   OrderBy,
@@ -13,20 +15,6 @@ import type {
   TargetOf,
   Where,
 } from "#self/types.ts"
-
-/**
- * The columns to read. A read names at least one: an empty array infers `F` as
- * `never`, so `fields` asks for a first column
- */
-type Fields<
-  T extends TableName,
-  F extends Column<T> = Column<T>,
-> = readonly F[] & ([F] extends [never] ? FirstField<T> : unknown)
-
-// Ensure TypeScript blames the typo, not the whole array. A tuple,
-// `[F, ...F[]]`, asks for a first column too, but TypeScript then reports a
-// typo after the first column on the array
-type FirstField<T extends TableName> = { readonly 0: Column<T> }
 
 /**
  * The options of `findMany`, and of each `many` include. `findMany` infers
@@ -162,7 +150,6 @@ type CheckInclude<M extends Models, T extends TableName, I> = {
 
 export type {
   CheckInclude,
-  Fields,
   FindManyOptions,
   FindOneOptions,
   Include,

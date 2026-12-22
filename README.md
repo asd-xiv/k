@@ -2,7 +2,35 @@
 
 > Syntax sugar + typed reads and writes over knex.
 
-**🧩 A nested typed read in one declarative call**
+<!-- The features copy the code and the text above the 'should' rule of each
+principle in docs/SPEC.md. Update them together -->
+
+**🪶 Syntax sugar over knex**
+
+```ts
+const models = {
+  todos: {
+    relations: {
+      owner: { one: "users", on: ["owner_id", "id"] },
+      comments: { many: "comments", on: ["id", "todo_id"] },
+    },
+  },
+  comments: {
+    relations: {
+      tags: {
+        many: "tags",
+        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+        on: ["id", "slug"],
+      },
+    },
+  },
+} satisfies Models
+```
+
+Model relations are plain object. No classes, no decorators. `k.db` is your knex
+instance and `k.include` adds relations to the rows of any knex query.
+
+**🧩 Fully typed**
 
 ```ts
 // 10 newest todos Linus commented on, each with its 3 newest comments and
@@ -31,36 +59,33 @@ await k.findMany("todos", {
 // }[]
 ```
 
-It runs on Postgres and SQLite, without raw SQL
+The types check each column, relation and value, at any depth. It runs on
+Postgres and SQLite, without raw SQL
 
-**🔗 Relations as plain objects**
+**🔒 Zero data by default**
 
 ```ts
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
-    },
-  },
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
-    },
-  },
-} satisfies Models
+await k.updateMany("todos", {
+  where: { owner_id: params.ownerId },
+  data: { status: "done" },
+  fields: ["id"],
+})
+// => [{ id: 4 }, { id: 5 }]
+// or throws a KValidationError when ownerId is undefined, instead of updating
+// every todo
 ```
 
-Each relation names the related table: `one`, `many`, or `many` through a
-junction table. No classes, no decorators
+Each read and write names the columns it returns, and each read of many rows a
+`limit`. A missing value throws, instead of matching every row
 
-**🪶 knex underneath**\
-`k.db` is your knex instance, and `k.include` adds relations to the rows of any
-knex query
+**🧭 Complete and actionable errors**
+
+```text
+@asd14/k/findMany: 'created_at' in the orderBy of 'todos.comments' must be 'asc' or 'desc', got 'descending'
+```
+
+Each message names the function, the part at fault, what it accepts and the
+value it got, so a person or an agent can fix the call without reading k's code
 
 ## Table of contents
 
@@ -76,6 +101,7 @@ knex query
   - [Page through rows](#page-through-rows)
   - [Count rows](#count-rows)
   - [Handle errors](#handle-errors)
+  - [Time each query](#time-each-query)
   - [Write in a transaction](#write-in-a-transaction)
   - [Colocate each model with its feature](#colocate-each-model-with-its-feature)
   - [Add relations to the rows of a knex query](#add-relations-to-the-rows-of-a-knex-query)
@@ -181,11 +207,12 @@ npx skills add asd-xiv/k/.ai
    import { buildK } from "@asd14/k"
    import knex from "knex"
 
-   const k = buildK({
-     db: knex({ client: "pg", connection: process.env["DATABASE_URL"] }),
-     models,
-   })
+   const db = knex({ client: "pg", connection: process.env["DATABASE_URL"] })
+   const k = buildK({ db, models })
    ```
+
+   Written inside the `buildK` call, `knex()` costs the type checker ~27,000
+   type instantiations.
 
 4. **Read the open todos of a user, each with its 2 newest comments**
 
@@ -345,7 +372,9 @@ Both take the options of `findMany`, without `limit` and `offset`.
 
 ### Insert, update and delete rows
 
-`create` and `createMany` return the rows as the database stored them:
+`create`, `createMany`, `updateOne` and `updateMany` require `fields`, and
+return those columns of each row, as the database stored it, eg. the `id` it
+generated. The database sends back only those columns:
 
 ```ts
 await k.create("todos", {
@@ -356,25 +385,20 @@ await k.create("todos", {
     created_at: "2026-02-01",
     meta: null,
   },
+  fields: ["id", "title"],
 })
-// => {
-//   id: 6,
-//   owner_id: 3,
-//   title: "Ship k",
-//   status: "open",
-//   created_at: "2026-02-01",
-//   meta: null,
-// }
+// => { id: 6, title: "Ship k" }
 
 await k.createMany("users", {
   data: [
     { name: "Alan", email: "alan@example.com" },
     { name: "Barbara", email: "barbara@example.com" },
   ],
+  fields: ["id", "name"],
 })
 // => [
-//   { id: 4, name: "Alan", email: "alan@example.com" },
-//   { id: 5, name: "Barbara", email: "barbara@example.com" },
+//   { id: 4, name: "Alan" },
+//   { id: 5, name: "Barbara" },
 // ]
 ```
 
@@ -382,15 +406,12 @@ await k.createMany("users", {
 `KNotFoundError` when no row has it:
 
 ```ts
-await k.updateOne("todos", { where: { id: 2 }, data: { status: "open" } })
-// => {
-//   id: 2,
-//   owner_id: 1,
-//   title: "Write report",
-//   status: "open",
-//   created_at: "2026-01-02",
-//   meta: null,
-// }
+await k.updateOne("todos", {
+  where: { id: 2 },
+  data: { status: "open" },
+  fields: ["id", "status"],
+})
+// => { id: 2, status: "open" }
 
 await k.deleteOne("users", { where: { id: 5 } })
 ```
@@ -401,18 +422,9 @@ await k.deleteOne("users", { where: { id: 5 } })
 await k.updateMany("comments", {
   where: { status: "pending" },
   data: { status: "approved" },
+  fields: ["id", "status"],
 })
-// => [
-//   {
-//     id: 3,
-//     todo_id: 1,
-//     author_id: 3,
-//     parent_id: null,
-//     body: "Spam",
-//     status: "approved",
-//     created_at: "2026-01-01T12:00",
-//   },
-// ]
+// => [{ id: 3, status: "approved" }]
 
 await k.deleteMany("comments", { where: { author: { name: "Linus" } } })
 // => 2
@@ -490,6 +502,54 @@ try {
 k lets a database error through as the driver throws it, eg. a broken
 constraint.
 
+### Time each query
+
+knex emits an event when each query starts and ends, but the event doesn't say
+which k call sent the query. k adds the call to the query's `queryContext`, with
+the `label` you give it, eg. a route's name:
+
+```ts
+import type { KQueryContext } from "@asd14/k"
+
+type QueryEvent = {
+  __knexQueryUid: string
+  queryContext?: { k?: KQueryContext }
+}
+
+const startTimes = new Map<string, number>()
+
+const logDuration = (_: unknown, query: QueryEvent) => {
+  const startTime = startTimes.get(query.__knexQueryUid)
+  startTimes.delete(query.__knexQueryUid)
+
+  if (startTime !== undefined && query.queryContext?.k !== undefined) {
+    console.log(query.queryContext.k, performance.now() - startTime)
+  }
+}
+
+k.db.on("query", (query: QueryEvent) => {
+  startTimes.set(query.__knexQueryUid, performance.now())
+})
+k.db.on("query-response", logDuration)
+k.db.on("query-error", logDuration)
+
+await k.findMany("todos", {
+  label: "feed/list",
+  fields: ["title"],
+  limit: 10,
+  include: { comments: { fields: ["body"], limit: 3 } },
+})
+// => { fn: "findMany", table: "todos", label: "feed/list" } 0.84
+// => { fn: "findMany", table: "todos", include: "comments", label: "feed/list" } 0.61
+```
+
+- `include` is the path of relations the query reads, eg. `comments.author`
+- `k.include` takes a `label` too:
+  `k.include("todos", rows, include, { label: "feed/list" })`
+- Record the duration in a metric in place of `console.log`, eg. a Prometheus
+  histogram split by `fn`, `table` and `label`
+- knex never sends the `queryContext` to the database
+
 ### Write in a transaction
 
 `k.transaction` runs a callback in a transaction, with a `k` bound to it:
@@ -504,6 +564,7 @@ const todo = await k.transaction(async trx => {
       created_at: "2026-02-01",
       meta: null,
     },
+    fields: ["id"],
   })
 
   await trx.create("comments", {
@@ -515,6 +576,7 @@ const todo = await k.transaction(async trx => {
       status: "approved",
       created_at: "2026-02-01T10:00",
     },
+    fields: ["id"],
   })
 
   return created
@@ -540,7 +602,7 @@ src/
 ├── users/
 │   └── users.model.ts
 ├── todos/
-│   ├── todos.model.ts           # the Tables entry and the model
+│   ├── todos.model.ts           # the Tables entry, the model and its types
 │   └── db/
 │       └── find-open-todos.ts
 └── comments/
@@ -554,20 +616,25 @@ src/
    import type { Model } from "@asd14/k"
    import type { Knex } from "knex"
 
+   const COMMENT_STATUSES = ["approved", "pending"] as const
+   type CommentStatus = (typeof COMMENT_STATUSES)[number]
+
    type Comment = {
      id: number
      todo_id: number
      author_id: number
      parent_id: number | null
      body: string
-     status: "approved" | "pending"
+     status: CommentStatus
      created_at: string
    }
 
    // The database sets `id`, so an insert may leave it out
+   type NewComment = Omit<Comment, "id">
+
    declare module "knex/types/tables.js" {
      interface Tables {
-       comments: Knex.CompositeTableType<Comment, Omit<Comment, "id">>
+       comments: Knex.CompositeTableType<Comment, NewComment>
      }
    }
 
@@ -578,9 +645,12 @@ src/
      },
    } satisfies Model<"comments">
 
-   export { commentsModel }
-   export type { Comment }
+   export { COMMENT_STATUSES, commentsModel }
+   export type { Comment, CommentStatus, NewComment }
    ```
+
+   Define `NewComment` here: only this file knows which columns the database
+   sets. Other files import the types from it
 
 2. **Build k from every model**
 
@@ -600,7 +670,8 @@ src/
      users: usersModel,
    }
 
-   const k = buildK({ db: knex(KNEX_CONFIG), models })
+   const db = knex(KNEX_CONFIG)
+   const k = buildK({ db, models })
 
    type AppK = typeof k
 
@@ -763,6 +834,7 @@ one transaction, so a failed batch undoes them all:
 await k.updateMany("todos", {
   where: { status: "open" },
   data: { status: "done" },
+  fields: ["id"],
   batchSize: 2,
   onBatchComplete: rows => {
     console.log(`Closed ${rows.length} todos`)
@@ -805,7 +877,11 @@ const models = {
 ```
 
 ```ts
-await k.updateOne("tags", { where: { slug: "bug" }, data: { name: "Bugs" } })
+await k.updateOne("tags", {
+  where: { slug: "bug" },
+  data: { name: "Bugs" },
+  fields: ["slug", "name"],
+})
 // => { slug: "bug", name: "Bugs" }
 ```
 

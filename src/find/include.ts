@@ -1,3 +1,4 @@
+import { read } from "@asd14/m"
 import type { Simplify } from "@asd14/m/types"
 
 import type {
@@ -6,11 +7,13 @@ import type {
   IncludedOf,
   LinkKeysOf,
 } from "./find.types.ts"
-import { attachIncludes } from "./utils/attach-includes.ts"
-import { getRelation } from "./utils/read-rows.ts"
-import type { Context } from "#self/context.ts"
+import { runIncludePlans } from "./utils/run-read-plan.ts"
+import { toIncludePlans } from "./utils/to-read-plan.ts"
+import type { Context, RuntimeRow } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
-import type { Models, Row, TableName } from "#self/types.ts"
+import type { CallOptions, Models, Row, TableName } from "#self/types.ts"
+import { formatShape } from "#self/utils/format-shape.ts"
+import { isValue } from "#self/utils/is-value.ts"
 
 const bindInclude =
   <M extends Models>(context: Context) =>
@@ -21,28 +24,37 @@ const bindInclude =
   >(
     table: T,
     rows: readonly R[],
-    include: I & CheckInclude<M, T, I>
+    include: I & CheckInclude<M, T, I>,
+    { label }: CallOptions = {}
   ): Promise<Simplify<R & IncludedOf<M, T, { include: I }>>[]> => {
-    // The rows come from the caller, the one place a row can lack the column
-    // a relation links by. k's own reads select it
-    for (const alias of Object.keys(include)) {
-      const { sourceKey } = getRelation(context, table, alias, {
-        fn: "include",
-      })
+    const includes = toIncludePlans(context, table, include, {
+      fn: "include",
+      table,
+      label,
+    })
 
-      if (!rows.every(row => Object.hasOwn(row, sourceKey))) {
+    // The rows come from the caller, the one place a row can lack the column
+    // a relation links by, or hold a value no query takes, eg. an object. k's
+    // own reads select the column from the database
+    const runtimeRows: readonly RuntimeRow[] = rows
+
+    for (const { alias, sourceKey } of includes) {
+      const links = runtimeRows.map(row => read(sourceKey, row))
+      const index = links.findIndex(link => !isValue(link))
+
+      if (index !== -1) {
         throw new KValidationError(
-          `@asd14/k/include: '${String(table)}.${alias}' links by '${sourceKey}', which the rows lack`
+          `@asd14/k/include: '${String(table)}.${alias}' links by '${sourceKey}', so the '${sourceKey}' of each row must be a string, number, boolean, bigint, Date, Buffer or null, got ${formatShape(links[index])} in rows[${String(index)}]`
         )
       }
     }
 
-    const withIncludes = await attachIncludes(context, table, rows, include, {
+    const withIncludes = await runIncludePlans(includes, runtimeRows, {
       fn: "include",
     })
 
-    // The database returns the rows knex's `Tables` declares, which
-    // TypeScript cannot follow
+    // k builds each row from the caller's row and `include`, the shape
+    // `IncludedOf` declares, which TypeScript cannot follow
     return withIncludes as Simplify<R & IncludedOf<M, T, { include: I }>>[]
   }
 

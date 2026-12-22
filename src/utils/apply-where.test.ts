@@ -1,11 +1,10 @@
 import { deepStrictEqual, throws } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
-import { applyColumnWhere, applyWhere } from "./apply-where.ts"
+import { applyWhere } from "./apply-where.ts"
 import { queryRows } from "./query-rows.ts"
 import { buildTestContext } from "#self/_test-utils/setup.ts"
 import type { Context } from "#self/context.ts"
-import { KValidationError } from "#self/k-error.ts"
 
 let context: Context
 
@@ -15,81 +14,61 @@ before(async () => {
 
 after(() => context.db.destroy())
 
+const CALL = { fn: "findMany" }
+
 const matchIds = async (table: string, where: object) => {
   const query = context.db(table).select(`${table}.id`).orderBy(`${table}.id`)
-  const rows = await queryRows(applyWhere(context, query, table, where))
+  const rows = await queryRows(
+    applyWhere(context, query, table, where, { ...CALL, name: table }),
+    CALL
+  )
 
   return rows.map(row => row["id"])
 }
 
-const findColumnIds = async (column: string, input: unknown) => {
-  const query = context.db("comments").select("id").orderBy("id")
-  const rows = await queryRows(applyColumnWhere(query, column, input))
-
-  return rows.map(row => row["id"])
-}
-
-describe("utils/apply-where :: applyColumnWhere :: valid", () => {
-  test("given [a value] should [match by =]", async () => {
-    deepStrictEqual(await findColumnIds("todo_id", 4), [5, 6, 7])
+describe("utils/apply-where :: applyWhere :: valid", () => {
+  test("given [a column set to a value] should [match by =]", async () => {
+    deepStrictEqual(await matchIds("comments", { todo_id: 4 }), [5, 6, 7])
   })
 
-  test("given [an array] should [match by IN]", async () => {
-    deepStrictEqual(await findColumnIds("todo_id", [1, 3]), [1, 2, 3, 4])
+  test("given [a column set to an array] should [match by IN]", async () => {
+    deepStrictEqual(
+      await matchIds("comments", { todo_id: [1, 3] }),
+      [1, 2, 3, 4]
+    )
   })
 
-  test("given [null] should [match IS NULL]", async () => {
-    deepStrictEqual(await findColumnIds("parent_id", null), [1, 3, 4, 5])
+  test("given [a column set to null] should [match IS NULL]", async () => {
+    deepStrictEqual(
+      await matchIds("comments", { parent_id: null }),
+      [1, 3, 4, 5]
+    )
   })
 
   test("given [operators] should [match all of them]", async () => {
-    deepStrictEqual(await findColumnIds("id", { gt: 2, lte: 4 }), [3, 4])
-    deepStrictEqual(await findColumnIds("id", { gte: 6 }), [6, 7])
-    deepStrictEqual(await findColumnIds("id", { lt: 2 }), [1])
+    deepStrictEqual(
+      await matchIds("comments", { id: { gt: 2, lte: 4 } }),
+      [3, 4]
+    )
+    deepStrictEqual(await matchIds("comments", { id: { gte: 6 } }), [6, 7])
+    deepStrictEqual(await matchIds("comments", { id: { lt: 2 } }), [1])
   })
 
   test("given [not] should [match by <>, NOT IN on an array, IS NOT NULL on null]", async () => {
-    deepStrictEqual(await findColumnIds("todo_id", { not: 1 }), [4, 5, 6, 7])
-    deepStrictEqual(await findColumnIds("todo_id", { not: [1, 4] }), [4])
-    deepStrictEqual(await findColumnIds("parent_id", { not: null }), [2, 6, 7])
-  })
-})
-
-describe("utils/apply-where :: applyColumnWhere :: invalid", () => {
-  test("given [undefined] should [throw a KValidationError, not match every row]", () => {
-    throws(
-      () => applyColumnWhere(context.db("comments"), "todo_id", undefined),
-      KValidationError
+    deepStrictEqual(
+      await matchIds("comments", { todo_id: { not: 1 } }),
+      [4, 5, 6, 7]
+    )
+    deepStrictEqual(
+      await matchIds("comments", { todo_id: { not: [1, 4] } }),
+      [4]
+    )
+    deepStrictEqual(
+      await matchIds("comments", { parent_id: { not: null } }),
+      [2, 6, 7]
     )
   })
 
-  test("given [an unknown operator] should [throw a KValidationError]", () => {
-    throws(
-      () => applyColumnWhere(context.db("comments"), "id", { like: "%a" }),
-      KValidationError
-    )
-  })
-
-  test("given [an object inside not or an array] should [throw a KValidationError]", () => {
-    throws(
-      () => applyColumnWhere(context.db("comments"), "id", { not: { gt: 1 } }),
-      KValidationError
-    )
-    throws(
-      () => applyColumnWhere(context.db("comments"), "id", [{}]),
-      KValidationError
-    )
-  })
-
-  test("given [a function] should [throw a KValidationError]", () => {
-    throws(
-      () => applyColumnWhere(context.db("comments"), "id", () => 1),
-      KValidationError
-    )
-  })
-})
-
-describe("utils/apply-where :: applyWhere :: valid", () => {
   test("given [columns of the table] should [match all of them]", async () => {
     deepStrictEqual(
       await matchIds("todos", { owner_id: 1, status: "open" }),
@@ -168,26 +147,100 @@ describe("utils/apply-where :: applyWhere :: valid", () => {
 })
 
 describe("utils/apply-where :: applyWhere :: invalid", () => {
-  test("given [a many relation filter other than one some or none] should [throw a KValidationError naming what it got]", () => {
-    for (const [comments, shape] of [
-      [null, "Null"],
-      [{ author_id: 3 }, "{ author_id: Number }"],
-      [{ some: {}, none: {} }, "{ some: Object, none: Object }"],
-      [{ some: 1 }, "{ some: Number }"],
+  const applyToTodos = (where: object) =>
+    applyWhere(context, context.db("todos"), "todos", where, {
+      ...CALL,
+      name: "todos",
+    })
+  const applyToComments = (input: unknown) =>
+    applyWhere(
+      context,
+      context.db("comments"),
+      "comments",
+      { todo_id: input },
+      { ...CALL, name: "todos.comments" }
+    )
+
+  test("given [a column set to undefined] should [throw a KValidationError naming the key, not match every row]", () => {
+    throws(() => applyToComments(undefined), {
+      name: "KValidationError",
+      message:
+        /^@asd14\/k\/findMany: 'todo_id' in the where of 'todos\.comments' is undefined/,
+    })
+  })
+
+  test("given [an unknown operator] should [throw a KValidationError naming the operators that fit, and the one it got]", () => {
+    throws(() => applyToComments({ like: "%a" }), {
+      name: "KValidationError",
+      message:
+        /^@asd14\/k\/findMany: an operator of 'todo_id' in the where of 'todos\.comments' must be gt, gte, lt, lte or not, got 'like'$/,
+    })
+  })
+
+  test("given [an object inside not or an array] should [throw a KValidationError naming the shape it got]", () => {
+    for (const [input, shape] of [
+      [{ not: { gt: 1 } }, "{ gt: Number }"],
+      [[{}], "{}"],
     ] as const) {
-      throws(
-        () => applyWhere(context, context.db("todos"), "todos", { comments }),
-        (error: unknown) =>
-          error instanceof KValidationError &&
-          error.message.endsWith(`{ none: where }, got ${shape}`)
-      )
+      throws(() => applyToComments(input), {
+        name: "KValidationError",
+        message: new RegExp(
+          `^@asd14/k/findMany: 'todo_id' in the where of 'todos\\.comments' must be .*, got ${shape.replaceAll(/[{}]/g, String.raw`\$&`)}$`
+        ),
+      })
     }
   })
 
-  test("given [a one relation filter other than an object or null] should [throw a KValidationError]", () => {
+  test("given [a function] should [throw a KValidationError naming its type]", () => {
+    throws(() => applyToComments(() => 1), {
+      name: "KValidationError",
+      message: /got Function$/,
+    })
+  })
+
+  test("given [a many relation filter other than one some or none] should [throw a KValidationError naming the relation and the quantifiers that fit]", () => {
+    for (const comments of [
+      null,
+      { author_id: 3 },
+      { some: {}, none: {} },
+      { some: 1 },
+    ]) {
+      throws(() => applyToTodos({ comments }), {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/findMany: 'comments' in the where of 'todos' must be \{ some: where \} or \{ none: where \}, got /,
+      })
+    }
+  })
+
+  test("given [a one relation filter other than an object or null] should [throw a KValidationError naming the relation]", () => {
+    throws(() => applyToTodos({ owner: 1 }), {
+      name: "KValidationError",
+      message:
+        "@asd14/k/findMany: 'owner' in the where of 'todos' must be an object or null, got Number",
+    })
+  })
+
+  test("given [an undefined key inside some and a one relation] should [throw a KValidationError naming the path of keys the caller wrote]", () => {
     throws(
-      () => applyWhere(context, context.db("todos"), "todos", { owner: 1 }),
-      KValidationError
+      () =>
+        applyToTodos({ comments: { some: { author: { name: undefined } } } }),
+      {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/findMany: 'comments\.some\.author\.name' in the where of 'todos' is undefined/,
+      }
+    )
+  })
+
+  test("given [an undefined key inside none] should [throw a KValidationError naming the none in the path]", () => {
+    throws(
+      () => applyToTodos({ comments: { none: { author_id: undefined } } }),
+      {
+        name: "KValidationError",
+        message:
+          /^@asd14\/k\/findMany: 'comments\.none\.author_id' in the where/,
+      }
     )
   })
 })
