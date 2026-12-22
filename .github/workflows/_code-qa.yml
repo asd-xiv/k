@@ -57,8 +57,8 @@ jobs:
       - name: Setup node_modules
         uses: asd-xiv/github-actions/setup-node-modules@v1
 
-      - name: Run unit tests with coverage
-        run: npm run coverage
+      - name: Run the tests on SQLite, with coverage
+        run: npm run coverage:sqlite3
 
   # The unit tests run on in-memory SQLite. Run them again on the Postgres of
   # .docker/k-test-pg.yml, since a dialect differs in what it returns, eg. a
@@ -72,5 +72,5 @@ jobs:
       - name: Setup node_modules
         uses: asd-xiv/github-actions/setup-node-modules@v1
 
-      - name: Run the tests on Postgres
-        run: npm run integration-test
+      - name: Run the tests on Postgres, with coverage
+        run: npm run coverage:postgresql

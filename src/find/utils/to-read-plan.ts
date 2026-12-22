@@ -11,8 +11,7 @@ import { formatShape } from "#self/utils/format-shape.ts"
 import { getFields } from "#self/utils/get-fields.ts"
 import { labelQuery } from "#self/utils/label-query.ts"
 import type { KQueryContext } from "#self/utils/label-query.ts"
-import { limitPerGroup } from "#self/utils/limit-per-group.ts"
-import type { Sort } from "#self/utils/limit-per-group.ts"
+import type { Sort } from "#self/utils/to-rank.ts"
 
 /** The column that holds the parent key of each related row */
 const LINK = "k_link"
@@ -184,22 +183,23 @@ const toIncludePlans = (
     }
 
     const isPaged = page.limit !== Infinity || page.offset > 0
-    const toQuery = (values: readonly Knex.Value[]): Knex.QueryBuilder => {
-      const linked = query.clone().whereIn(linkColumn, values)
-
-      return labelQuery(
+    const limitPerParent = context.dialect.pickLimitFn({
+      hasWhere: Object.keys(readOptions.where ?? {}).length !== 0,
+      hasJunction: junction !== undefined,
+    })
+    const toQuery = (values: readonly Knex.Value[]): Knex.QueryBuilder =>
+      labelQuery(
         isPaged
-          ? limitPerGroup(context.db, linked, {
-              fn: call.fn,
+          ? limitPerParent(context.db, query, {
               groupBy: linkColumn,
+              values,
               orderBy: sorts,
               limit: page.limit,
               offset: page.offset,
             })
-          : linked.orderBy(sorts),
+          : query.clone().whereIn(linkColumn, values).orderBy(sorts),
         includeCall
       )
-    }
 
     return {
       fields: readOptions.fields,

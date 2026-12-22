@@ -1,6 +1,8 @@
 import type { Simplify } from "@asd14/m/types"
 import type { Knex } from "knex"
 
+import type { KDialect } from "./dialects/dialect.ts"
+
 /**
  * A table declared in knex's `Tables` interface. k reads every row type from
  * there, so a table needs no model to be queried
@@ -142,10 +144,11 @@ type Model<T extends TableName> = {
   readonly primaryKey?: ColumnName<T>
 
   /**
-   * The transforms of each column, by the database's dialect. `buildK` calls
-   * it once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`
+   * The transforms of each column, by the database's dialect. `buildK`
+   * calls it with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`,
+   * and each `k.transaction` calls it again
    */
-  readonly transforms?: (dialect: string) => {
+  readonly transforms?: (dialect: KDialect["name"]) => {
     readonly [C in ColumnName<T>]?: ColumnTransform<Selectable<T>[C]>
   }
 

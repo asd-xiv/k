@@ -77,7 +77,8 @@ const models = {
 ### Transforms
 
 `transforms: dialect => ({ [column]: { write?, read? } })`. `buildK` calls it
-once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`.
+with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`, and each
+`k.transaction` calls it again.
 
 - `write` runs on the `data` of each write, never on a `where`
 - `read` runs on each row k reads or returns
@@ -105,10 +106,10 @@ const todo = await k.transaction(async trx => {
 
 ## Throws
 
-| Given                                                            | Throws             |
-| :--------------------------------------------------------------- | :----------------- |
-| a `db` that is not a knex instance                               | `KValidationError` |
-| a Model that is not an object, or a `primaryKey` not a string    | `KValidationError` |
-| a Relation of none of the 3 [shapes](#relations)                 | `KValidationError` |
-| a Relation with the name of a Link column of its table           | `KValidationError` |
-| `transforms` that does not return an object of `{ read, write }` | `KValidationError` |
+| Given                                                                                      | Throws             |
+| :----------------------------------------------------------------------------------------- | :----------------- |
+| a `db` that is not a knex instance, or whose dialect is neither `postgresql` nor `sqlite3` | `KValidationError` |
+| a Model that is not an object, or a `primaryKey` not a string                              | `KValidationError` |
+| a Relation of none of the 3 [shapes](#relations)                                           | `KValidationError` |
+| a Relation with the name of a Link column of its table                                     | `KValidationError` |
+| `transforms` that does not return an object of `{ read, write }`                           | `KValidationError` |

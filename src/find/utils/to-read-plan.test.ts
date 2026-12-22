@@ -4,6 +4,7 @@ import { after, before, describe, test } from "node:test"
 import { toReadPlan } from "./to-read-plan.ts"
 import { buildTestContext } from "#self/_test-utils/setup.ts"
 import type { Context } from "#self/context.ts"
+import { postgresql } from "#self/dialects/postgresql.ts"
 import { KValidationError } from "#self/k-error.ts"
 
 let context: Context
@@ -60,6 +61,30 @@ describe("find/utils/to-read-plan :: toReadPlan :: valid", () => {
           },
         },
       ]
+    )
+  })
+
+  test("given [an include with a where or a junction] should [send Postgres a window function, else a lateral join]", () => {
+    const fields = ["id"]
+    const isLateral = (include: object) => {
+      const plan = toReadPlan(
+        { ...context, dialect: postgresql },
+        "comments",
+        { fields, limit: 10, include },
+        { fn: "findMany" }
+      )
+
+      return plan.includes[0]?.toQuery([1]).toSQL().sql.includes("lateral")
+    }
+
+    deepStrictEqual(
+      [
+        isLateral({ replies: { fields, limit: 3 } }),
+        isLateral({ replies: { fields, limit: 3, where: {} } }),
+        isLateral({ replies: { fields, limit: 3, where: { id: 1 } } }),
+        isLateral({ tags: { fields: ["slug"], limit: 3 } }),
+      ],
+      [true, true, false, false]
     )
   })
 })

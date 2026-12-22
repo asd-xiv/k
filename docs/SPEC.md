@@ -202,7 +202,8 @@ shows as its keys and the type of each value, eg. `{ email: String }`.
 
 ## Install
 
-k needs Node `^26.13.0` and knex `^3`. Its tests run on Postgres 19 and SQLite.
+k needs Node `^26.13.0`, knex `^3`, and Postgres or SQLite. Its tests run on
+Postgres 19 and SQLite.
 
 ```sh
 npm install @asd14/k knex pg
@@ -213,20 +214,20 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 
 ## Pages
 
-| Page                                                                          | Contains                                                                 |
-| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| [docs/spec/why.md](spec/why.md)                                               | the problem k solves, and why not another tool                           |
-| [docs/spec/vocabulary.md](spec/vocabulary.md)                                 | the terms                                                                |
-| [docs/spec/flow.md](spec/flow.md)                                             | one walk through every export. It owns no fact: each page below does     |
-| [docs/spec/contract/build-k.md](spec/contract/build-k.md)                     | `buildK`, the Models, `k.db` and `k.transaction`                         |
-| [docs/spec/contract/where.md](spec/contract/where.md)                         | the filter of every read and bulk write                                  |
-| [docs/spec/contract/reads.md](spec/contract/reads.md)                         | `findMany`, `findOne`, `getOne`, `include`, `count` and `exists`         |
-| [docs/spec/contract/writes.md](spec/contract/writes.md)                       | `create` to `deleteMany`, and Batches                                    |
-| [docs/spec/contract/errors.md](spec/contract/errors.md)                       | the error classes                                                        |
-| [docs/spec/contract/labels.md](spec/contract/labels.md)                       | the call k puts in the `queryContext` of each query it sends             |
-| [docs/spec/internals/limit-per-parent.md](spec/internals/limit-per-parent.md) | why k limits a `many` Include with a window function, not a lateral join |
-| [docs/spec/ideas/](spec/ideas/)                                               | the ideas for later, one per file                                        |
-| [docs/spec/pending.md](spec/pending.md)                                       | what this version leaves out                                             |
+| Page                                                                          | Contains                                                             |
+| :---------------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| [docs/spec/why.md](spec/why.md)                                               | the problem k solves, and why not another tool                       |
+| [docs/spec/vocabulary.md](spec/vocabulary.md)                                 | the terms                                                            |
+| [docs/spec/flow.md](spec/flow.md)                                             | one walk through every export. It owns no fact: each page below does |
+| [docs/spec/contract/build-k.md](spec/contract/build-k.md)                     | `buildK`, the Models, `k.db` and `k.transaction`                     |
+| [docs/spec/contract/where.md](spec/contract/where.md)                         | the filter of every read and bulk write                              |
+| [docs/spec/contract/reads.md](spec/contract/reads.md)                         | `findMany`, `findOne`, `getOne`, `include`, `count` and `exists`     |
+| [docs/spec/contract/writes.md](spec/contract/writes.md)                       | `create` to `deleteMany`, and Batches                                |
+| [docs/spec/contract/errors.md](spec/contract/errors.md)                       | the error classes                                                    |
+| [docs/spec/contract/labels.md](spec/contract/labels.md)                       | the call k puts in the `queryContext` of each query it sends         |
+| [docs/spec/internals/limit-per-parent.md](spec/internals/limit-per-parent.md) | how k limits a `many` Include per parent, on each database           |
+| [docs/spec/ideas/](spec/ideas/)                                               | the ideas for later, one per file                                    |
+| [docs/spec/pending.md](spec/pending.md)                                       | what this version leaves out                                         |
 
 ## Non-goals (refuses)
 
@@ -236,13 +237,10 @@ Install `better-sqlite3` in place of `pg` for SQLite. A first run is in
 - Schemas, migrations and seeds: knex has them
 - Lazy loading, change tracking and an identity map: k returns plain rows
 - A primary key of more than one column
-- A lateral join for the `limit` of a `many` Include: k sends a window function.
-  SQLite runs it too, and it searches for the rows a `where` keeps once, not
-  once per parent, see [limit-per-parent.md](spec/internals/limit-per-parent.md)
 
 ## Assumptions
 
-- The parent rows of one read fit in one `WHERE IN`: under 32,766 values on
-  SQLite and 65,535 on Postgres, the most parameters each allows per statement
+- The parent rows of one read fit in one statement: under 32,766 values on
+  SQLite and 65,535 on Postgres, the most parameters each allows
 - node-postgres returns a `bigint` column as a string, unless the app sets a
   type parser for it

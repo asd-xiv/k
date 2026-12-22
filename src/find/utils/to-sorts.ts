@@ -1,7 +1,9 @@
 import { KValidationError } from "#self/k-error.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
-import { isDirection } from "#self/utils/limit-per-group.ts"
-import type { Sort } from "#self/utils/limit-per-group.ts"
+import type { Direction, Sort } from "#self/utils/to-rank.ts"
+
+const isDirection = (input: unknown): input is Direction =>
+  input === "asc" || input === "desc"
 
 /**
  * Turn an `orderBy` object into the sorts knex's `orderBy` takes, in the order

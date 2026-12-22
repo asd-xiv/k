@@ -1,26 +1,16 @@
 import { deepStrictEqual, ok, strictEqual, throws } from "node:assert"
-import { after, before, describe, test } from "node:test"
+import { describe, test } from "node:test"
 
-import type { Knex } from "knex"
-
-import { readModel, toContext } from "./context.ts"
+import { readModel, toRuntimeModels } from "./context.ts"
+import { sqlite3 } from "./dialects/sqlite3.ts"
 import { KValidationError } from "./k-error.ts"
-import { IS_POSTGRES, buildKnex } from "#self/_test-utils/setup.ts"
-
-let db: Knex
-
-before(() => {
-  db = buildKnex()
-})
-
-after(() => db.destroy())
 
 const JSON_TRANSFORM = { write: JSON.stringify, read: JSON.parse }
 
-describe("context :: toContext :: valid", () => {
+describe("context :: toRuntimeModels :: valid", () => {
   test("given [relations] should [name each relation's table and columns]", () => {
-    const context = toContext({
-      db,
+    const models = toRuntimeModels({
+      dialect: sqlite3,
       models: {
         todos: {
           relations: {
@@ -40,7 +30,7 @@ describe("context :: toContext :: valid", () => {
       },
     })
 
-    deepStrictEqual(readModel(context, "todos").relations, {
+    deepStrictEqual(readModel({ models }, "todos").relations, {
       owner: {
         isMany: false,
         table: "users",
@@ -54,7 +44,7 @@ describe("context :: toContext :: valid", () => {
         targetKey: "todo_id",
       },
     })
-    deepStrictEqual(readModel(context, "comments").relations, {
+    deepStrictEqual(readModel({ models }, "comments").relations, {
       tags: {
         isMany: true,
         table: "tags",
@@ -70,20 +60,20 @@ describe("context :: toContext :: valid", () => {
   })
 
   test("given [a model with or without a primaryKey] should [keep it, or default it to id]", () => {
-    const context = toContext({
-      db,
+    const models = toRuntimeModels({
+      dialect: sqlite3,
       models: { todos: {}, tags: { primaryKey: "slug" } },
     })
 
-    strictEqual(readModel(context, "todos").primaryKey, "id")
-    strictEqual(readModel(context, "tags").primaryKey, "slug")
+    strictEqual(readModel({ models }, "todos").primaryKey, "id")
+    strictEqual(readModel({ models }, "tags").primaryKey, "slug")
   })
 
-  test("given [transforms] should [call them once, with the dialect of the db]", () => {
+  test("given [transforms] should [call them once, with the name of the dialect]", () => {
     const dialects: string[] = []
 
-    toContext({
-      db,
+    toRuntimeModels({
+      dialect: sqlite3,
       models: {
         todos: {
           transforms: (dialect: string) => {
@@ -95,18 +85,18 @@ describe("context :: toContext :: valid", () => {
       },
     })
 
-    deepStrictEqual(dialects, [IS_POSTGRES ? "postgresql" : "sqlite3"])
+    deepStrictEqual(dialects, ["sqlite3"])
   })
 
   test("given [transforms] should [run each on a value, and pass null and undefined as they are]", () => {
-    const context = toContext({
-      db,
+    const models = toRuntimeModels({
+      dialect: sqlite3,
       models: { todos: { transforms: () => ({ meta: JSON_TRANSFORM }) } },
     })
     const {
       readers: { meta: read },
       writers: { meta: write },
-    } = readModel(context, "todos")
+    } = readModel({ models }, "todos")
 
     ok(read && write)
     deepStrictEqual(read('{"labels":[]}'), { labels: [] })
@@ -118,28 +108,32 @@ describe("context :: toContext :: valid", () => {
   })
 })
 
-describe("context :: toContext :: invalid", () => {
-  test("given [a db that is not a knex instance] should [throw a KValidationError]", () => {
-    const notKnex: unknown = {}
-
-    // @ts-expect-error A db from outside the types
-    throws(() => toContext({ db: notKnex }), KValidationError)
-  })
-
+describe("context :: toRuntimeModels :: invalid", () => {
   test("given [a model that is not an object] should [throw a KValidationError]", () => {
-    throws(() => toContext({ db, models: { todos: "x" } }), KValidationError)
+    throws(
+      () => toRuntimeModels({ dialect: sqlite3, models: { todos: "x" } }),
+      KValidationError
+    )
   })
 
   test("given [a primaryKey that is not a string] should [throw a KValidationError]", () => {
     throws(
-      () => toContext({ db, models: { todos: { primaryKey: 1 } } }),
+      () =>
+        toRuntimeModels({
+          dialect: sqlite3,
+          models: { todos: { primaryKey: 1 } },
+        }),
       KValidationError
     )
   })
 
   test("given [relations that are not an object] should [throw a KValidationError]", () => {
     throws(
-      () => toContext({ db, models: { todos: { relations: "owner" } } }),
+      () =>
+        toRuntimeModels({
+          dialect: sqlite3,
+          models: { todos: { relations: "owner" } },
+        }),
       KValidationError
     )
   })
@@ -160,7 +154,10 @@ describe("context :: toContext :: invalid", () => {
     ]) {
       throws(
         () =>
-          toContext({ db, models: { todos: { relations: { x: relation } } } }),
+          toRuntimeModels({
+            dialect: sqlite3,
+            models: { todos: { relations: { x: relation } } },
+          }),
         { name: "KValidationError", message: /'todos\.x'/ }
       )
     }
@@ -169,8 +166,8 @@ describe("context :: toContext :: invalid", () => {
   test("given [a relation named after a column its table links by] should [throw a KValidationError naming it]", () => {
     throws(
       () =>
-        toContext({
-          db,
+        toRuntimeModels({
+          dialect: sqlite3,
           models: {
             posts: {
               relations: { author: { one: "users", on: ["author", "id"] } },
@@ -183,7 +180,11 @@ describe("context :: toContext :: invalid", () => {
 
   test("given [transforms that are not a function] should [throw a KValidationError]", () => {
     throws(
-      () => toContext({ db, models: { todos: { transforms: {} } } }),
+      () =>
+        toRuntimeModels({
+          dialect: sqlite3,
+          models: { todos: { transforms: {} } },
+        }),
       KValidationError
     )
   })
@@ -192,8 +193,8 @@ describe("context :: toContext :: invalid", () => {
     for (const transform of [JSON.parse, {}, { read: "JSON.parse" }]) {
       throws(
         () =>
-          toContext({
-            db,
+          toRuntimeModels({
+            dialect: sqlite3,
             models: { todos: { transforms: () => ({ meta: transform }) } },
           }),
         { name: "KValidationError", message: /'todos\.meta'/ }
@@ -204,11 +205,14 @@ describe("context :: toContext :: invalid", () => {
 
 describe("context :: readModel :: edge", () => {
   test("given [a table without a model] should [return a model with the id primary key and nothing else]", () => {
-    deepStrictEqual(readModel(toContext({ db }), "users"), {
-      primaryKey: "id",
-      relations: {},
-      readers: {},
-      writers: {},
-    })
+    deepStrictEqual(
+      readModel({ models: toRuntimeModels({ dialect: sqlite3 }) }, "users"),
+      {
+        primaryKey: "id",
+        relations: {},
+        readers: {},
+        writers: {},
+      }
+    )
   })
 })

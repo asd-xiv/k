@@ -5,8 +5,9 @@ import { MODELS } from "./models.ts"
 import type { TestModels } from "./models.ts"
 import { buildK } from "#self/build-k.ts"
 import type { KInstance } from "#self/build-k.ts"
-import { toContext } from "#self/context.ts"
+import { toRuntimeModels } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
+import { getDialect } from "#self/dialects/get-dialect.ts"
 import type { Fields, Insertable, TableName } from "#self/types.ts"
 
 // The `integration-test` script sets it. Not `DATABASE_URL`, since the tests
@@ -209,7 +210,9 @@ const buildTestContext = async ({
 }: { isSeeded?: boolean } = {}): Promise<Context> => {
   const { db } = await buildTestK({ isSeeded })
 
-  return toContext({ db, models: MODELS })
+  const dialect = getDialect(db.client)
+
+  return { db, dialect, models: toRuntimeModels({ dialect, models: MODELS }) }
 }
 
 // The statements knex sends for a transaction, which no call of k labels
@@ -245,7 +248,6 @@ const findQueryContexts = async (
 }
 
 export {
-  IS_POSTGRES,
   buildKnex,
   buildTestContext,
   buildTestK,

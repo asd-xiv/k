@@ -1,6 +1,7 @@
 import { isFunction, isPlainObject } from "@asd14/m"
 import type { Knex } from "knex"
 
+import type { KDialect } from "./dialects/dialect.ts"
 import { KValidationError } from "./k-error.ts"
 
 type ColumnFn = (value: unknown) => unknown
@@ -43,9 +44,10 @@ type RuntimeModel = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the type argument `knex()` returns
 type KnexInstance = Knex<any, unknown[]>
 
-/** What each function of k runs on: a knex instance and the models */
+/** What each function of k runs on: a knex instance, its dialect and the models */
 type Context = {
   readonly db: KnexInstance
+  readonly dialect: KDialect
   readonly models: Readonly<Record<string, RuntimeModel>>
 }
 
@@ -154,9 +156,15 @@ const toRuntimeModel = (
 
   const { primaryKey = "id", relations = {}, transforms } = model
 
-  if (typeof primaryKey !== "string" || !isPlainObject(relations)) {
+  if (typeof primaryKey !== "string") {
     throw new KValidationError(
-      `@asd14/k/buildK: model of '${table}' must have a string primaryKey and an object of relations`
+      `@asd14/k/buildK: model of '${table}' must have a string primaryKey`
+    )
+  }
+
+  if (!isPlainObject(relations)) {
+    throw new KValidationError(
+      `@asd14/k/buildK: model of '${table}' must have an object of relations`
     )
   }
 
@@ -184,51 +192,27 @@ const toRuntimeModel = (
   }
 }
 
-/**
- * Read the dialect knex was built for, eg. `"postgresql"` for `pg` or
- * `"sqlite3"` for `better-sqlite3`
- */
-const getDialect = (db: KnexInstance): string => {
-  const client: unknown = db.client
-
-  if (
-    typeof client === "object" &&
-    client !== null &&
-    "dialect" in client &&
-    typeof client.dialect === "string"
-  ) {
-    return client.dialect
-  }
-
-  throw new KValidationError(`@asd14/k/buildK: db must be a knex instance`)
-}
-
-/** Turn the models `buildK` received into the shape each function runs on */
-const toContext = ({
-  db,
+const toRuntimeModels = ({
+  dialect,
   models = {},
 }: {
-  db: KnexInstance
+  dialect: KDialect
   models?: object
-}): Context => {
-  const dialect = getDialect(db)
-
-  return {
-    db,
-    models: Object.fromEntries(
-      Object.entries(models).map(([table, model]) => [
-        table,
-        toRuntimeModel(table, model, dialect),
-      ])
-    ),
-  }
-}
+}): Readonly<Record<string, RuntimeModel>> =>
+  Object.fromEntries(
+    Object.entries(models).map(([table, model]) => [
+      table,
+      toRuntimeModel(table, model, dialect.name),
+    ])
+  )
 
 /** Read a table's model, or the default model of a table without one */
-const readModel = (context: Context, table: string): RuntimeModel =>
-  context.models[table] ?? DEFAULT_MODEL
+const readModel = (
+  { models }: Pick<Context, "models">,
+  table: string
+): RuntimeModel => models[table] ?? DEFAULT_MODEL
 
-export { readModel, toContext }
+export { readModel, toRuntimeModels }
 export type {
   ColumnFn,
   Context,

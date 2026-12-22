@@ -798,8 +798,8 @@ await k.findMany("comments", {
 ### Store JSON in a column
 
 `transforms` turns a column's value into what the database stores, and back.
-`buildK` calls it once, with `"postgresql"` for `pg` or `"sqlite3"` for
-`better-sqlite3`:
+`buildK` calls it with `"postgresql"` for `pg` or `"sqlite3"` for
+`better-sqlite3`, and each `k.transaction` calls it again:
 
 ```ts
 const models = {
@@ -895,6 +895,7 @@ k/
 └── src/
     ├── build-k.ts     # binds each function to a knex instance and the models
     ├── context.ts     # reads the models
+    ├── dialects/      # what k does differently on Postgres and SQLite
     ├── find/          # findMany, findOne, getOne, include
     ├── create/        # create, createMany
     ├── update/        # updateOne, updateMany
@@ -903,13 +904,16 @@ k/
     └── utils/         # where, a limit per group, batches
 ```
 
-| Script                     | Does                                                                 |
-| :------------------------- | :------------------------------------------------------------------- |
-| `npm run unit-test`        | Runs the tests on an in-memory SQLite                                |
-| `npm run integration-test` | Starts Postgres 19 in Docker, on port 5434, and runs the tests on it |
-| `npm run stop:db`          | Stops the Postgres of the integration tests                          |
-| `npm run type-test`        | Runs the type tests                                                  |
-| `npm run coverage`         | Runs the unit tests, and fails under 100% coverage                   |
+| Script                     | Does                                                                                |
+| :------------------------- | :---------------------------------------------------------------------------------- |
+| `npm run unit-test`        | Runs the tests on an in-memory SQLite                                               |
+| `npm run integration-test` | Starts Postgres 19 in Docker, on port 5434, and runs the tests on it                |
+| `npm run stop:db`          | Stops the Postgres of the integration tests                                         |
+| `npm run type-test`        | Runs the type tests                                                                 |
+| `npm run coverage`         | Runs the tests on SQLite, then on Postgres, and fails under 100% coverage of either |
+
+A test runs on both databases. Name it `*.postgresql.test.ts` or
+`*.sqlite3.test.ts` to run it on one.
 
 Run the examples:
 
