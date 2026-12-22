@@ -8,11 +8,11 @@ import type { CallOptions } from "#self/types.ts"
  */
 type KQueryContext = CallOptions & {
   /** The function the caller called, eg. `findMany` */
-  readonly fn: string
+  fn: string
   /** The table the call names */
-  readonly table: string
+  table: string
   /** The path of the include the query reads, eg. `comments.author` */
-  readonly include?: string
+  include?: string
 }
 
 /**

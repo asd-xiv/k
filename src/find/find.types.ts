@@ -27,13 +27,13 @@ type FindManyOptions<
   F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
-  readonly fields: Fields<T, F>
-  readonly where?: Where<M, T>
-  readonly orderBy?: OrderBy<T>
+  fields: Fields<T, F>
+  where?: Where<M, T>
+  orderBy?: OrderBy<T>
   /** The most rows to read. `Infinity` reads them all */
-  readonly limit: number
-  readonly offset?: number
-  readonly include?: I
+  limit: number
+  offset?: number
+  include?: I
 }
 
 /** The options of `findOne` and `getOne`, typed as `findMany`'s are */
@@ -43,24 +43,24 @@ type FindOneOptions<
   F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
-  readonly fields: Fields<T, F>
-  readonly where?: Where<M, T>
-  readonly orderBy?: OrderBy<T>
-  readonly include?: I
+  fields: Fields<T, F>
+  where?: Where<M, T>
+  orderBy?: OrderBy<T>
+  include?: I
 }
 
 /** The options of each `one` include */
 type OneIncludeOptions<M extends Models, T extends TableName> = {
-  readonly fields: Fields<T>
-  readonly where?: Where<M, T>
-  readonly include?: Include<M, T>
+  fields: Fields<T>
+  where?: Where<M, T>
+  include?: Include<M, T>
 }
 
 type IncludeOptions<M extends Models, R> = R extends {
-  readonly one: infer T extends TableName
+  one: infer T extends TableName
 }
   ? OneIncludeOptions<M, T>
-  : R extends { readonly many: infer T extends TableName }
+  : R extends { many: infer T extends TableName }
     ? FindManyOptions<M, T>
     : never
 
@@ -75,12 +75,10 @@ type Include<M extends Models, T extends TableName> = {
   >
 }
 
-type FieldsOf<O> = O extends { readonly fields: readonly (infer F)[] }
-  ? F
-  : never
+type FieldsOf<O> = O extends { fields: readonly (infer F)[] } ? F : never
 
 type IncludedOf<M extends Models, T extends TableName, O> = O extends {
-  readonly include: infer I
+  include: infer I
 }
   ? {
       -readonly [A in keyof I]: A extends keyof RelationsOf<M, T>
@@ -90,10 +88,10 @@ type IncludedOf<M extends Models, T extends TableName, O> = O extends {
   : NoKeys
 
 type Included<M extends Models, R, O> = R extends {
-  readonly one: infer T extends TableName
+  one: infer T extends TableName
 }
   ? Result<M, T, O> | null
-  : R extends { readonly many: infer T extends TableName }
+  : R extends { many: infer T extends TableName }
     ? Result<M, T, O>[]
     : never
 
@@ -105,7 +103,7 @@ type Result<M extends Models, T extends TableName, O> = Simplify<
 /** The columns of `T` that the relations in `I` link by */
 type LinkKeysOf<M extends Models, T extends TableName, I> = {
   [A in keyof I & keyof RelationsOf<M, T>]: RelationsOf<M, T>[A] extends {
-    readonly on: readonly [infer S, ...unknown[]]
+    on: readonly [infer S, ...unknown[]]
   }
     ? S & keyof Selectable<T>
     : never

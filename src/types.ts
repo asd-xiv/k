@@ -56,7 +56,7 @@ type Fields<
 // Ensure TypeScript blames the typo, not the whole array. A tuple,
 // `[F, ...F[]]`, asks for a first column too, but TypeScript then reports a
 // typo after the first column on the array
-type FirstField<T extends TableName> = { readonly 0: ColumnName<T> }
+type FirstField<T extends TableName> = { 0: ColumnName<T> }
 
 /**
  * Pick columns from a row of a table, as `Pick` does from a type
@@ -85,20 +85,20 @@ type ColumnTransform<V> = {
 
 /** A relation to one row, eg. a comment's author. Reads as the row or `null` */
 type OneRelation<S extends TableName, T extends TableName> = {
-  readonly one: T
-  readonly many?: never
-  readonly via?: never
+  one: T
+  many?: never
+  via?: never
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [ColumnName<S>, ColumnName<T>]
+  on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /** A relation to many rows, eg. a todo's comments. Reads as an array */
 type ManyRelation<S extends TableName, T extends TableName> = {
-  readonly one?: never
-  readonly many: T
-  readonly via?: never
+  one?: never
+  many: T
+  via?: never
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [ColumnName<S>, ColumnName<T>]
+  on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /**
@@ -107,9 +107,9 @@ type ManyRelation<S extends TableName, T extends TableName> = {
  */
 type Junction = {
   [J in TableName]: {
-    readonly table: J
+    table: J
     /** `[column that points to this table, column that points to the related table]` */
-    readonly on: readonly [ColumnName<J>, ColumnName<J>]
+    on: readonly [ColumnName<J>, ColumnName<J>]
   }
 }[TableName]
 
@@ -118,11 +118,11 @@ type Junction = {
  * through `comment_tags`. Reads as an array
  */
 type ViaRelation<S extends TableName, T extends TableName> = {
-  readonly one?: never
-  readonly many: T
-  readonly via: Junction
+  one?: never
+  many: T
+  via: Junction
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [ColumnName<S>, ColumnName<T>]
+  on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /** A relation from a table to any table */
@@ -141,14 +141,14 @@ type Model<T extends TableName> = {
    *
    * @default "id"
    */
-  readonly primaryKey?: ColumnName<T>
+  primaryKey?: ColumnName<T>
 
   /**
    * The transforms of each column, by the database's dialect. `buildK`
    * calls it with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`,
    * and each `k.transaction` calls it again
    */
-  readonly transforms?: (dialect: KDialect["name"]) => {
+  transforms?: (dialect: KDialect["name"]) => {
     readonly [C in ColumnName<T>]?: ColumnTransform<Selectable<T>[C]>
   }
 
@@ -156,7 +156,7 @@ type Model<T extends TableName> = {
    * The tables this one relates to, by the name a read includes and a `where`
    * filters them by. A name must not be a column of this table
    */
-  readonly relations?: Readonly<Record<string, Relation<T>>> & {
+  relations?: Readonly<Record<string, Relation<T>>> & {
     readonly [C in ColumnName<T>]?: never
   }
 }
@@ -181,12 +181,12 @@ type Models = { readonly [T in TableName]?: Model<T> }
 
 /** Filter a column by comparison, eg. `{ gt: 5 }`, or by negation */
 type Operators<V> = {
-  readonly gt?: NonNullable<V>
-  readonly gte?: NonNullable<V>
-  readonly lt?: NonNullable<V>
-  readonly lte?: NonNullable<V>
+  gt?: NonNullable<V>
+  gte?: NonNullable<V>
+  lt?: NonNullable<V>
+  lte?: NonNullable<V>
   /** `<>`, `NOT IN` on an array, `IS NOT NULL` on `null` */
-  readonly not?: V | readonly NonNullable<V>[]
+  not?: V | readonly NonNullable<V>[]
 }
 
 /** `=` on a value, `IN` on an array, `IS NULL` on `null`, or operators */
@@ -198,15 +198,15 @@ type ColumnWhere<T extends TableName> = {
 
 /** A table's relations, by the name a read includes them as */
 type RelationsOf<M extends Models, T extends TableName> = T extends keyof M
-  ? M[T] extends { readonly relations: infer R }
+  ? M[T] extends { relations: infer R }
     ? R
     : NoKeys
   : NoKeys
 
 /** The table a relation points to */
-type TargetOf<R> = R extends { readonly one: infer T extends TableName }
+type TargetOf<R> = R extends { one: infer T extends TableName }
   ? T
-  : R extends { readonly many: infer T extends TableName }
+  : R extends { many: infer T extends TableName }
     ? T
     : never
 
@@ -214,16 +214,14 @@ type TargetOf<R> = R extends { readonly one: infer T extends TableName }
  * The filter of a `many` relation's rows: `{ some: where }` keeps the rows
  * with a related row that matches, `{ none: where }` the rows without one
  */
-type ManyWhere<W> =
-  | { readonly some: W; readonly none?: never }
-  | { readonly none: W; readonly some?: never }
+type ManyWhere<W> = { some: W; none?: never } | { none: W; some?: never }
 
 /**
  * The filter of a relation: `some` or `none` of a `many` relation's rows, or
  * a `one` relation's row, `null` for the rows without one
  */
 type RelationWhere<M extends Models, R> = R extends {
-  readonly many: infer T extends TableName
+  many: infer T extends TableName
 }
   ? ManyWhere<Where<M, T>>
   : Where<M, TargetOf<R>> | null
@@ -254,7 +252,7 @@ type CheckWhere<M extends Models, T extends TableName, W> = {
 
 /** `CheckWhere` of a relation's filter, inside `some` or `none` for `many` */
 type CheckRelationWhere<M extends Models, R, W> = W extends object
-  ? R extends { readonly many: infer T extends TableName }
+  ? R extends { many: infer T extends TableName }
     ? {
         [Q in keyof W]: Q extends "some" | "none"
           ? CheckWhere<M, T, W[Q]>
@@ -265,7 +263,7 @@ type CheckRelationWhere<M extends Models, R, W> = W extends object
 
 /** The column `updateOne`, `deleteOne` and a batched write find a row by */
 type PrimaryKeyOf<M extends Models, T extends TableName> = (T extends keyof M
-  ? M[T] extends { readonly primaryKey: infer P }
+  ? M[T] extends { primaryKey: infer P }
     ? P
     : "id"
   : "id") &
@@ -292,7 +290,7 @@ type CallOptions = {
    * A string the app picks for the call, eg. a route's name. k puts it in the
    * `queryContext.k` of each query the call sends
    */
-  readonly label?: string
+  label?: string
 }
 
 export type {

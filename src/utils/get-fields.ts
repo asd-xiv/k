@@ -23,9 +23,9 @@ const getFields = (
     name,
   }: {
     /** The k function the caller called, for an error message */
-    readonly fn: string
+    fn: string
     /** The read or the table the columns belong to, eg. `todos.comments`, for an error message */
-    readonly name: string
+    name: string
   }
 ): readonly string[] => {
   if (!isFields(input)) {

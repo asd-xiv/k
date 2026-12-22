@@ -18,7 +18,7 @@ const bindDeleteMany =
       where,
       label,
       ...batchOptions
-    }: { readonly where: Where<M, T> } & CallOptions &
+    }: { where: Where<M, T> } & CallOptions &
       BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], number>
   ): Promise<number> => {
     const counts = await writeMatching(

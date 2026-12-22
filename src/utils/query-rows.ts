@@ -13,7 +13,7 @@ import { KError } from "#self/k-error.ts"
  */
 const queryRows = async (
   query: Knex.QueryBuilder,
-  { fn }: { readonly fn: string }
+  { fn }: { fn: string }
 ): Promise<Record<string, unknown>[]> => {
   const rows: unknown = await query
 

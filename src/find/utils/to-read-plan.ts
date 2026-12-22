@@ -17,41 +17,43 @@ import type { Sort } from "#self/utils/to-rank.ts"
 const LINK = "k_link"
 
 /** The options of a read, as k handles them at runtime */
-type ReadOptions = {
-  readonly fields: readonly string[]
-  readonly where?: object
-  readonly orderBy?: object
-  readonly limit?: number
-  readonly offset?: number
-  readonly include?: object
-}
+type ReadOptions = Readonly<{
+  fields: readonly string[]
+  where?: object
+  orderBy?: object
+  limit?: number
+  offset?: number
+  include?: object
+}>
 
 /** What a read keeps of each row: its fields, read through the transforms, and its includes */
-type ReadLevel = {
-  readonly fields: readonly string[]
-  readonly readers: Readonly<Record<string, ColumnFn>>
-  readonly includes: readonly IncludePlan[]
-}
+type ReadLevel = Readonly<{
+  fields: readonly string[]
+  readers: Readonly<Record<string, ColumnFn>>
+  includes: readonly IncludePlan[]
+}>
 
 /** A read of a table, checked and built, but not run */
-type ReadPlan = ReadLevel & {
-  readonly query: Knex.QueryBuilder
-  /** The k function the caller called, for an error message */
-  readonly fn: string
-}
+type ReadPlan = ReadLevel &
+  Readonly<{
+    query: Knex.QueryBuilder
+    /** The k function the caller called, for an error message */
+    fn: string
+  }>
 
 /** A read of a relation, checked and built, waiting for its parent rows */
-type IncludePlan = ReadLevel & {
-  readonly alias: string
-  readonly isMany: boolean
-  /** The column of the parent row the relation starts at */
-  readonly sourceKey: string
-  /**
-   * Build the query of the rows related to the values, the `sourceKey` of the
-   * parent rows. Each row holds the value it relates to in `k_link`
-   */
-  readonly toQuery: (values: readonly Knex.Value[]) => Knex.QueryBuilder
-}
+type IncludePlan = ReadLevel &
+  Readonly<{
+    alias: string
+    isMany: boolean
+    /** The column of the parent row the relation starts at */
+    sourceKey: string
+    /**
+     * Build the query of the rows related to the values, the `sourceKey` of the
+     * parent rows. Each row holds the value it relates to in `k_link`
+     */
+    toQuery: (values: readonly Knex.Value[]) => Knex.QueryBuilder
+  }>
 
 /**
  * Get the options of a read, of a table or of an include, eg. `todos` or
@@ -99,10 +101,10 @@ const getRelation = (
 }
 
 /** A read's query without its page, and the sorts that wait for it */
-type BaseQuery = {
-  readonly query: Knex.QueryBuilder
-  readonly sorts: Sort[]
-}
+type BaseQuery = Readonly<{
+  query: Knex.QueryBuilder
+  sorts: Sort[]
+}>
 
 /**
  * Check a read's `orderBy` and `where`, then build its query without a page.

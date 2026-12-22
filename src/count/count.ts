@@ -8,7 +8,7 @@ const bindCount =
   <M extends Models>(context: Context) =>
   async <const T extends TableName>(
     table: T,
-    { where, label }: { readonly where?: Where<M, T> } & CallOptions = {}
+    { where, label }: { where?: Where<M, T> } & CallOptions = {}
   ): Promise<number> => {
     const query = applyWhere(context, context.db(table), table, where ?? {}, {
       fn: "count",

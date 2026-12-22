@@ -26,9 +26,9 @@ const toSorts = (
     name,
   }: {
     /** The k function the caller called, for an error message */
-    readonly fn: string
+    fn: string
     /** The read the `orderBy` sorts, eg. `todos.comments`, for an error message */
-    readonly name: string
+    name: string
   }
 ): Sort[] =>
   Object.entries(orderBy).map(([column, direction]) => {

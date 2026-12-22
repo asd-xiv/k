@@ -10,31 +10,31 @@ type ColumnFn = (value: unknown) => unknown
 type RuntimeRow = Record<string, unknown>
 
 /** A relation, with each column it links by named */
-type RuntimeRelation = {
-  readonly isMany: boolean
+type RuntimeRelation = Readonly<{
+  isMany: boolean
   /** The related table */
-  readonly table: string
+  table: string
   /** The column of this table the relation starts at */
-  readonly sourceKey: string
+  sourceKey: string
   /** The column of the related table the relation ends at */
-  readonly targetKey: string
-  readonly junction?: {
-    readonly table: string
+  targetKey: string
+  junction?: Readonly<{
+    table: string
     /** The junction column that points to this table */
-    readonly sourceKey: string
+    sourceKey: string
     /** The junction column that points to the related table */
-    readonly targetKey: string
-  }
-}
+    targetKey: string
+  }>
+}>
 
-type RuntimeModel = {
-  readonly primaryKey: string
-  readonly relations: Readonly<Record<string, RuntimeRelation>>
+type RuntimeModel = Readonly<{
+  primaryKey: string
+  relations: Readonly<Record<string, RuntimeRelation>>
   /** The read transform of each column, which skips `null` */
-  readonly readers: Readonly<Record<string, ColumnFn>>
+  readers: Readonly<Record<string, ColumnFn>>
   /** The write transform of each column, which skips `null` */
-  readonly writers: Readonly<Record<string, ColumnFn>>
-}
+  writers: Readonly<Record<string, ColumnFn>>
+}>
 
 /**
  * A knex instance, typed as `knex()` returns it. The app's instance then has
@@ -45,11 +45,11 @@ type RuntimeModel = {
 type KnexInstance = Knex<any, unknown[]>
 
 /** What each function of k runs on: a knex instance, its dialect and the models */
-type Context = {
-  readonly db: KnexInstance
-  readonly dialect: KDialect
-  readonly models: Readonly<Record<string, RuntimeModel>>
-}
+type Context = Readonly<{
+  db: KnexInstance
+  dialect: KDialect
+  models: Readonly<Record<string, RuntimeModel>>
+}>
 
 const DEFAULT_MODEL: RuntimeModel = {
   primaryKey: "id",

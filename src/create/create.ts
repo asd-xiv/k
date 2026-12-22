@@ -20,9 +20,9 @@ const bindCreate =
       fields,
       label,
     }: {
-      readonly data: Insertable<T>
+      data: Insertable<T>
       /** The columns of the new row to return, sent as the statement's `RETURNING` */
-      readonly fields: Fields<T, F>
+      fields: Fields<T, F>
     } & CallOptions
   ): Promise<PickFromTable<T, F>> => {
     const columns = getFields(fields, { fn: "create", name: table })

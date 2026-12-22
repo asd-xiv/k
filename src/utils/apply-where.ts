@@ -13,14 +13,14 @@ const isOperator = (input: string): input is keyof typeof OPERATORS =>
   Object.hasOwn(OPERATORS, input)
 
 /** Where a key sits, for an error message */
-type WherePlace = {
+type WherePlace = Readonly<{
   /** The k function the caller called */
-  readonly fn: string
+  fn: string
   /** The read the `where` filters, eg. `todos.comments` */
-  readonly name: string
+  name: string
   /** The path of the key in the `where`, eg. `comments.some.author_id` */
-  readonly key: string
-}
+  key: string
+}>
 
 const toValue = (place: WherePlace, input: unknown): Knex.Value => {
   if (input === undefined) {
@@ -179,12 +179,12 @@ const applyWhere = (
     path = "",
   }: Pick<WherePlace, "fn" | "name"> & {
     // The name the query gives `table`
-    readonly qualifier?: string
+    qualifier?: string
     // The prefix of the aliases of its relations, so each level of a nested
     // filter has aliases of its own
-    readonly prefix?: string
+    prefix?: string
     // The keys of the filters above, eg. `comments.some.`
-    readonly path?: string
+    path?: string
   }
 ): Knex.QueryBuilder => {
   const { relations } = readModel(context, table)

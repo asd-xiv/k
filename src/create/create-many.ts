@@ -22,9 +22,9 @@ const bindCreateMany =
       label,
       ...batchOptions
     }: {
-      readonly data: readonly Insertable<T>[]
+      data: readonly Insertable<T>[]
       /** The columns of each new row to return, sent as the statement's `RETURNING` */
-      readonly fields: Fields<T, F>
+      fields: Fields<T, F>
     } & CallOptions &
       BatchOptions<Insertable<T>, PickFromTable<T, F>[]>
   ): Promise<PickFromTable<T, F>[]> => {

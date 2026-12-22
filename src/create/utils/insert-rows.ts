@@ -18,7 +18,7 @@ const insertRows = async (
     label,
     fields,
   }: Pick<KQueryContext, "fn" | "label"> & {
-    readonly fields: readonly string[]
+    fields: readonly string[]
   }
 ): Promise<RuntimeRow[]> => {
   const { readers, writers } = readModel(context, table)

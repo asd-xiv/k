@@ -27,10 +27,10 @@ const bindUpdateMany =
       label,
       ...batchOptions
     }: {
-      readonly where: Where<M, T>
-      readonly data: Updateable<T>
+      where: Where<M, T>
+      data: Updateable<T>
       /** The columns of each updated row to return, sent as the statement's `RETURNING` */
-      readonly fields: Fields<T, F>
+      fields: Fields<T, F>
     } & CallOptions &
       BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], PickFromTable<T, F>[]>
   ): Promise<PickFromTable<T, F>[]> => {

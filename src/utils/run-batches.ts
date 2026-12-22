@@ -10,16 +10,16 @@ import { formatShape } from "#self/utils/format-shape.ts"
  */
 type BatchOptions<I, R> =
   | {
-      readonly batchSize?: undefined
-      readonly onBatchComplete?: never
-      readonly onBatchError?: never
+      batchSize?: undefined
+      onBatchComplete?: never
+      onBatchError?: never
     }
   | {
       /** The most items each statement writes */
-      readonly batchSize: number
+      batchSize: number
 
       /** Called after each batch, with what it wrote */
-      readonly onBatchComplete?: (result: R) => void
+      onBatchComplete?: (result: R) => void
 
       /**
        * Called when a batch fails. With it, each batch runs in a transaction
@@ -27,7 +27,7 @@ type BatchOptions<I, R> =
        * undoes only itself and the next one runs. Rethrow to stop. Without
        * it, all batches run in one transaction: a failure undoes them all
        */
-      readonly onBatchError?: (error: unknown, batch: I[]) => void
+      onBatchError?: (error: unknown, batch: I[]) => void
     }
 
 /**
@@ -44,7 +44,7 @@ const runBatches = async <I, R>(
     batchSize,
     onBatchComplete,
     onBatchError,
-  }: BatchOptions<I, R> & { readonly fn: string },
+  }: BatchOptions<I, R> & { fn: string },
   write: (db: Knex, batch: I[]) => Promise<R>
 ): Promise<R[]> => {
   if (

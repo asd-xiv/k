@@ -18,11 +18,11 @@ const isLinkValue = (input: unknown): input is Knex.Value =>
   input !== null && isValue(input)
 
 /** The rows an include read, by the value each relates to, and the reads of their own includes */
-type IncludeRead = {
-  readonly include: IncludeShape
-  readonly rowsByLink: ReadonlyMap<string, readonly RuntimeRow[]>
-  readonly includeReads: readonly IncludeRead[]
-}
+type IncludeRead = Readonly<{
+  include: IncludeShape
+  rowsByLink: ReadonlyMap<string, readonly RuntimeRow[]>
+  includeReads: readonly IncludeRead[]
+}>
 
 /**
  * Run each include's query with the values its parent rows link by, then the

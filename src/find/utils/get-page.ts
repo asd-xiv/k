@@ -22,18 +22,18 @@ const getPage = (
     limit,
     offset = 0,
   }: {
-    readonly limit?: number
+    limit?: number
     /** @default 0 */
-    readonly offset?: number
+    offset?: number
   },
   {
     fn,
     name,
   }: {
     /** The k function the caller called, for an error message */
-    readonly fn: string
+    fn: string
     /** The read the page belongs to, eg. `todos.comments`, for an error message */
-    readonly name: string
+    name: string
   }
 ): { limit: number; offset: number } => {
   if (limit === undefined || !(isCount(limit) || limit === Infinity)) {

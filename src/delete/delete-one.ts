@@ -18,7 +18,7 @@ const bindDeleteOne =
     {
       where,
       label,
-    }: { readonly where: Pick<Selectable<T>, PrimaryKeyOf<M, T>> } & CallOptions
+    }: { where: Pick<Selectable<T>, PrimaryKeyOf<M, T>> } & CallOptions
   ): Promise<void> => {
     const { primaryKey } = readModel(context, table)
     const id = getId(primaryKey, where, { fn: "deleteOne", table })

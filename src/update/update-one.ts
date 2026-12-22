@@ -27,10 +27,10 @@ const bindUpdateOne =
       fields,
       label,
     }: {
-      readonly where: Pick<Selectable<T>, PrimaryKeyOf<M, T>>
-      readonly data: Updateable<T>
+      where: Pick<Selectable<T>, PrimaryKeyOf<M, T>>
+      data: Updateable<T>
       /** The columns of the updated row to return, sent as the statement's `RETURNING` */
-      readonly fields: Fields<T, F>
+      fields: Fields<T, F>
     } & CallOptions
   ): Promise<PickFromTable<T, F>> => {
     const { primaryKey } = readModel(context, table)
