@@ -3,9 +3,9 @@ import type { Context } from "#self/context.ts"
 import { KError } from "#self/k-error.ts"
 import type {
   CallOptions,
-  Column,
+  ColumnName,
   Fields,
-  InsertRow,
+  Insertable,
   PickFromTable,
   TableName,
 } from "#self/types.ts"
@@ -13,14 +13,14 @@ import { getFields } from "#self/utils/get-fields.ts"
 
 const bindCreate =
   (context: Context) =>
-  async <const T extends TableName, const F extends Column<T>>(
+  async <const T extends TableName, const F extends ColumnName<T>>(
     table: T,
     {
       data,
       fields,
       label,
     }: {
-      readonly data: InsertRow<T>
+      readonly data: Insertable<T>
       /** The columns of the new row to return, sent as the statement's `RETURNING` */
       readonly fields: Fields<T, F>
     } & CallOptions

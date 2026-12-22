@@ -1,9 +1,9 @@
 import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-declare const k: K<TestModels>
+declare const k: KInstance<TestModels>
 declare const ROWS: { id: number; title: string; rank: number }[]
 
 describe("find/include :: include :: valid", () => {

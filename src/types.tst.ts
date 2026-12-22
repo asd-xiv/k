@@ -1,13 +1,13 @@
 import { describe, expect, test } from "tstyche"
 
-import type { Column, Fields, Models, PickFromTable } from "./types.ts"
+import type { ColumnName, Fields, Models, PickFromTable } from "./types.ts"
 import type { TodoMeta } from "#self/_test-utils/tables.ts"
 
 describe("types :: Models :: invalid", () => {
   test("given [a relation on a column the table lacks] should [fail on the column]", () => {
     expect({
       todos: {
-        // @ts-expect-error Type '"ownr_id"' is not assignable to type 'Column<"todos">'. Did you mean '"owner_id"'?
+        // @ts-expect-error Type '"ownr_id"' is not assignable to type 'ColumnName<"todos">'. Did you mean '"owner_id"'?
         relations: { owner: { one: "users", on: ["ownr_id", "id"] } },
       },
     } satisfies Models).type.not.toBeAssignableTo<Models>()
@@ -48,7 +48,7 @@ describe("types :: Models :: invalid", () => {
 
   test("given [a primary key the table lacks] should [fail on it]", () => {
     expect({
-      // @ts-expect-error Type '"id"' is not assignable to type 'Column<"tags"> | undefined'
+      // @ts-expect-error Type '"id"' is not assignable to type 'ColumnName<"tags"> | undefined'
       tags: { primaryKey: "id" },
     } satisfies Models).type.not.toBeAssignableTo<Models>()
   })
@@ -73,7 +73,7 @@ describe("types :: Models :: invalid", () => {
 })
 
 // A function that infers `F` from `fields`, as each read and write does
-declare const toFields: <const F extends Column<"todos">>(
+declare const toFields: <const F extends ColumnName<"todos">>(
   fields: Fields<"todos", F>
 ) => F
 
@@ -83,9 +83,9 @@ describe("types :: Fields :: valid", () => {
   })
 
   test("given [an array typed as every column] should [infer every column]", () => {
-    const columns: Column<"todos">[] = ["id"]
+    const columns: ColumnName<"todos">[] = ["id"]
 
-    expect(toFields(columns)).type.toBe<Column<"todos">>()
+    expect(toFields(columns)).type.toBe<ColumnName<"todos">>()
   })
 })
 
@@ -98,7 +98,7 @@ describe("types :: Fields :: invalid", () => {
   test("given [a typo after the first column] should [fail on the typo]", () => {
     toFields([
       "id",
-      // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+      // @ts-expect-error Type '"titel"' is not assignable to type 'ColumnName<"todos">'. Did you mean '"title"'?
       "titel",
     ])
   })

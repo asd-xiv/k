@@ -4,14 +4,14 @@ import type { Context } from "#self/context.ts"
 import { KNotFoundError } from "#self/k-error.ts"
 import type {
   CallOptions,
-  Column,
+  ColumnName,
   Fields,
   Models,
   PrimaryKeyOf,
   PickFromTable,
-  Row,
+  Selectable,
   TableName,
-  UpdateRow,
+  Updateable,
 } from "#self/types.ts"
 import { getFields } from "#self/utils/get-fields.ts"
 import { getId } from "#self/utils/get-id.ts"
@@ -19,7 +19,7 @@ import { labelQuery } from "#self/utils/label-query.ts"
 
 const bindUpdateOne =
   <M extends Models>(context: Context) =>
-  async <const T extends TableName, const F extends Column<T>>(
+  async <const T extends TableName, const F extends ColumnName<T>>(
     table: T,
     {
       where,
@@ -27,8 +27,8 @@ const bindUpdateOne =
       fields,
       label,
     }: {
-      readonly where: Pick<Row<T>, PrimaryKeyOf<M, T>>
-      readonly data: UpdateRow<T>
+      readonly where: Pick<Selectable<T>, PrimaryKeyOf<M, T>>
+      readonly data: Updateable<T>
       /** The columns of the updated row to return, sent as the statement's `RETURNING` */
       readonly fields: Fields<T, F>
     } & CallOptions

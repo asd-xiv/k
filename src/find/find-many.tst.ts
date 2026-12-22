@@ -2,9 +2,9 @@ import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import type { TodoMeta } from "#self/_test-utils/tables.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-declare const k: K<TestModels>
+declare const k: KInstance<TestModels>
 
 describe("find/find-many :: findMany :: valid", () => {
   test("given [nested includes] should [type each level by its fields and relation]", async () => {
@@ -70,7 +70,7 @@ describe("find/find-many :: findMany :: valid", () => {
 describe("find/find-many :: findMany :: invalid", () => {
   test("given [a typo in fields] should [fail on the typo]", () => {
     void k.findMany("todos", {
-      // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+      // @ts-expect-error Type '"titel"' is not assignable to type 'ColumnName<"todos">'. Did you mean '"title"'?
       fields: ["titel"],
       limit: 1,
     })
@@ -80,7 +80,7 @@ describe("find/find-many :: findMany :: invalid", () => {
     void k.findMany("todos", {
       fields: [
         "id",
-        // @ts-expect-error Type '"titel"' is not assignable to type 'Column<"todos">'. Did you mean '"title"'?
+        // @ts-expect-error Type '"titel"' is not assignable to type 'ColumnName<"todos">'. Did you mean '"title"'?
         "titel",
       ],
       limit: 1,
@@ -95,7 +95,7 @@ describe("find/find-many :: findMany :: invalid", () => {
         comments: {
           fields: [
             "id",
-            // @ts-expect-error Type '"bdy"' is not assignable to type 'Column<"comments">'. Did you mean '"body"'?
+            // @ts-expect-error Type '"bdy"' is not assignable to type 'ColumnName<"comments">'. Did you mean '"body"'?
             "bdy",
           ],
           limit: 1,
@@ -179,7 +179,7 @@ describe("find/find-many :: findMany :: invalid", () => {
           fields: ["id"],
           limit: 1,
           include: {
-            // @ts-expect-error Type '"nme"' is not assignable to type 'Column<"users">'. Did you mean '"name"'?
+            // @ts-expect-error Type '"nme"' is not assignable to type 'ColumnName<"users">'. Did you mean '"name"'?
             author: { fields: ["nme"] },
           },
         },

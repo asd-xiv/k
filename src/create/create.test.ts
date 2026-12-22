@@ -7,9 +7,9 @@ import {
   buildTestK,
   findQueryContexts,
 } from "#self/_test-utils/setup.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-let k: K<TestModels>
+let k: KInstance<TestModels>
 
 before(async () => {
   k = await buildTestK({ isSeeded: false })

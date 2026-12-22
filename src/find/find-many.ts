@@ -9,7 +9,7 @@ import { toReadPlan } from "./utils/to-read-plan.ts"
 import type { Context } from "#self/context.ts"
 import type {
   CallOptions,
-  Column,
+  ColumnName,
   Models,
   NoKeys,
   TableName,
@@ -19,7 +19,7 @@ const bindFindMany =
   <M extends Models>(context: Context) =>
   async <
     const T extends TableName,
-    const F extends Column<T>,
+    const F extends ColumnName<T>,
     const I extends Include<M, T> = NoKeys,
   >(
     table: T,

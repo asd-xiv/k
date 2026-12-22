@@ -4,10 +4,10 @@ import type { Knex } from "knex"
 import { MODELS } from "./models.ts"
 import type { TestModels } from "./models.ts"
 import { buildK } from "#self/build-k.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 import { toContext } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
-import type { Fields, InsertRow, TableName } from "#self/types.ts"
+import type { Fields, Insertable, TableName } from "#self/types.ts"
 
 // The `integration-test` script sets it. Not `DATABASE_URL`, since the tests
 // drop tables, and a `DATABASE_URL` set for another project would point them
@@ -95,7 +95,7 @@ const setupSchema = async (db: Knex) => {
  * so the fixture reads as a table
  */
 const insert = <T extends TableName>(
-  k: K<TestModels>,
+  k: KInstance<TestModels>,
   table: T,
   columns: Fields<T>,
   rows: readonly (readonly unknown[])[]
@@ -105,7 +105,7 @@ const insert = <T extends TableName>(
     // their columns
     data: rows.map(row =>
       Object.fromEntries(columns.map((column, index) => [column, row[index]]))
-    ) as InsertRow<T>[],
+    ) as Insertable<T>[],
     fields: columns,
   })
 
@@ -124,7 +124,7 @@ const insert = <T extends TableName>(
  * comment 1 question; comment 5 question, bug; comment 6 bug
  * ```
  */
-const seed = async (k: K<TestModels>) => {
+const seed = async (k: KInstance<TestModels>) => {
   await insert(
     k,
     "users",

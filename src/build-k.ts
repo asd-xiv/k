@@ -29,7 +29,7 @@ import { bindUpdateOne } from "./update/update-one.ts"
 import type { UpdateOneFn } from "./update/update-one.ts"
 
 /** The functions `buildK` binds to a knex instance and the models */
-type K<M extends Models> = {
+type KInstance<M extends Models> = {
   /** The knex instance, or the transaction inside `k.transaction` */
   readonly db: Knex
 
@@ -75,14 +75,14 @@ type K<M extends Models> = {
    * `k.transaction` inside one runs in a savepoint
    */
   // Ensure TypeScript types the callback's `k` once. With
-  // `<V>(callback: (k: K<M>) => Promise<V>)`, it builds the type of `K` again
+  // `<V>(callback: (k: KInstance<M>) => Promise<V>)`, it builds the type of `KInstance` again
   // for each call, eg. 11,000 type instantiations more, for a lag in the editor
-  readonly transaction: <C extends (k: K<M>) => Promise<unknown>>(
+  readonly transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
     callback: C
   ) => ReturnType<C>
 }
 
-const bindK = <M extends Models>(context: Context): K<M> => ({
+const bindK = <M extends Models>(context: Context): KInstance<M> => ({
   db: context.db,
   findMany: bindFindMany<M>(context),
   findOne: bindFindOne<M>(context),
@@ -98,7 +98,7 @@ const bindK = <M extends Models>(context: Context): K<M> => ({
   deleteMany: bindDeleteMany<M>(context),
   // knex resolves to the value the callback resolves to, which TypeScript
   // cannot follow
-  transaction: <C extends (k: K<M>) => Promise<unknown>>(callback: C) =>
+  transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(callback: C) =>
     context.db.transaction(trx =>
       callback(bindK<M>({ ...context, db: trx }))
     ) as ReturnType<C>,
@@ -141,7 +141,9 @@ const buildK = <const M extends Models = NoKeys>({
 }: {
   readonly db: KnexInstance
   readonly models?: M
-}): K<M> => bindK<M>(toContext({ db, models }))
+}): KInstance<M> => bindK<M>(toContext({ db, models }))
+
+type KFactory = typeof buildK
 
 export { buildK }
-export type { K }
+export type { KFactory, KInstance }

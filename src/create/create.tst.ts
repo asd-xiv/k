@@ -1,9 +1,9 @@
 import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-declare const k: K<TestModels>
+declare const k: KInstance<TestModels>
 
 describe("create/create :: create :: valid", () => {
   test("given [data without the generated id, and fields] should [return only those columns]", async () => {
@@ -44,7 +44,7 @@ describe("create/create :: create :: invalid", () => {
   test("given [a typo in fields] should [fail on the typo]", () => {
     void k.create("tags", {
       data: { slug: "bug", name: "Bug" },
-      // @ts-expect-error Type '"nam"' is not assignable to type 'Column<"tags">'. Did you mean '"name"'?
+      // @ts-expect-error Type '"nam"' is not assignable to type 'ColumnName<"tags">'. Did you mean '"name"'?
       fields: ["nam"],
     })
   })

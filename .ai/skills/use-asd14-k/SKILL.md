@@ -176,7 +176,7 @@ const tagsModel = { primaryKey: "slug" } satisfies Model<"tags">
 - node-postgres parses the `jsonb` it reads, but writes an array as a Postgres
   array, which `jsonb` rejects. SQLite returns text
 - Import a table's types from its model file. In code that has only the table
-  name, use `Row<T>`, `InsertRow<T>` or `UpdateRow<T>`
+  name, use `Selectable<T>`, `Insertable<T>` or `Updateable<T>`
 
 **Build k**:
 

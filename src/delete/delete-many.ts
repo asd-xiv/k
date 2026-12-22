@@ -3,7 +3,7 @@ import type {
   CallOptions,
   Models,
   PrimaryKeyOf,
-  Row,
+  Selectable,
   TableName,
   Where,
 } from "#self/types.ts"
@@ -19,7 +19,7 @@ const bindDeleteMany =
       label,
       ...batchOptions
     }: { readonly where: Where<M, T> } & CallOptions &
-      BatchOptions<Row<T>[PrimaryKeyOf<M, T>], number>
+      BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], number>
   ): Promise<number> => {
     const counts = await writeMatching(
       context,

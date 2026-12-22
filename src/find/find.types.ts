@@ -3,14 +3,14 @@ import type { Simplify } from "@asd14/m/types"
 import type {
   CheckOrderBy,
   CheckWhere,
-  Column,
+  ColumnName,
   Fields,
   FirstField,
   Models,
   NoKeys,
   OrderBy,
   RelationsOf,
-  Row,
+  Selectable,
   TableName,
   TargetOf,
   Where,
@@ -24,7 +24,7 @@ import type {
 type FindManyOptions<
   M extends Models,
   T extends TableName,
-  F extends Column<T> = Column<T>,
+  F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
   readonly fields: Fields<T, F>
@@ -40,7 +40,7 @@ type FindManyOptions<
 type FindOneOptions<
   M extends Models,
   T extends TableName,
-  F extends Column<T> = Column<T>,
+  F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
   readonly fields: Fields<T, F>
@@ -99,7 +99,7 @@ type Included<M extends Models, R, O> = R extends {
 
 /** The row a read returns: its fields, then its includes */
 type Result<M extends Models, T extends TableName, O> = Simplify<
-  Pick<Row<T>, FieldsOf<O> & keyof Row<T>> & IncludedOf<M, T, O>
+  Pick<Selectable<T>, FieldsOf<O> & keyof Selectable<T>> & IncludedOf<M, T, O>
 >
 
 /** The columns of `T` that the relations in `I` link by */
@@ -107,7 +107,7 @@ type LinkKeysOf<M extends Models, T extends TableName, I> = {
   [A in keyof I & keyof RelationsOf<M, T>]: RelationsOf<M, T>[A] extends {
     readonly on: readonly [infer S, ...unknown[]]
   }
-    ? S & keyof Row<T>
+    ? S & keyof Selectable<T>
     : never
 }[keyof I & keyof RelationsOf<M, T>]
 

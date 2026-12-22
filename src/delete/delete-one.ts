@@ -5,7 +5,7 @@ import type {
   CallOptions,
   Models,
   PrimaryKeyOf,
-  Row,
+  Selectable,
   TableName,
 } from "#self/types.ts"
 import { getId } from "#self/utils/get-id.ts"
@@ -18,7 +18,7 @@ const bindDeleteOne =
     {
       where,
       label,
-    }: { readonly where: Pick<Row<T>, PrimaryKeyOf<M, T>> } & CallOptions
+    }: { readonly where: Pick<Selectable<T>, PrimaryKeyOf<M, T>> } & CallOptions
   ): Promise<void> => {
     const { primaryKey } = readModel(context, table)
     const id = getId(primaryKey, where, { fn: "deleteOne", table })

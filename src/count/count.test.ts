@@ -3,9 +3,9 @@ import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-let k: K<TestModels>
+let k: KInstance<TestModels>
 
 before(async () => {
   k = await buildTestK()

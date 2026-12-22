@@ -18,10 +18,10 @@ import type { Knex } from "knex"
 type TableName = Knex.TableNames & string
 
 /** The row a table returns */
-type Row<T extends TableName> = Knex.ResolveTableType<Knex.TableType<T>>
+type Selectable<T extends TableName> = Knex.ResolveTableType<Knex.TableType<T>>
 
 /** The data a table accepts on insert */
-type InsertRow<T extends TableName> = Knex.ResolveTableType<
+type Insertable<T extends TableName> = Knex.ResolveTableType<
   Knex.TableType<T>,
   "insert"
 >
@@ -30,17 +30,17 @@ type InsertRow<T extends TableName> = Knex.ResolveTableType<
  * The data a table accepts on update: the update type of a
  * `CompositeTableType`, else any of the row's columns, as knex's `update`
  */
-type UpdateRow<T extends TableName> =
+type Updateable<T extends TableName> =
   Knex.TableType<T> extends Knex.CompositeTableType<unknown>
     ? Knex.ResolveTableType<Knex.TableType<T>, "update">
-    : Partial<Row<T>>
+    : Partial<Selectable<T>>
 
 /** An object without keys, eg. the relations of a table without a model */
 // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type
 type NoKeys = Record<never, never>
 
 /** The union of a table's column names, eg. `"id" | "title"` */
-type Column<T extends TableName> = keyof Row<T> & string
+type ColumnName<T extends TableName> = keyof Selectable<T> & string
 
 /**
  * The columns a read or a write returns. A call names at least one: an empty
@@ -48,13 +48,13 @@ type Column<T extends TableName> = keyof Row<T> & string
  */
 type Fields<
   T extends TableName,
-  F extends Column<T> = Column<T>,
+  F extends ColumnName<T> = ColumnName<T>,
 > = readonly F[] & ([F] extends [never] ? FirstField<T> : unknown)
 
 // Ensure TypeScript blames the typo, not the whole array. A tuple,
 // `[F, ...F[]]`, asks for a first column too, but TypeScript then reports a
 // typo after the first column on the array
-type FirstField<T extends TableName> = { readonly 0: Column<T> }
+type FirstField<T extends TableName> = { readonly 0: ColumnName<T> }
 
 /**
  * Pick columns from a row of a table, as `Pick` does from a type
@@ -63,15 +63,15 @@ type FirstField<T extends TableName> = { readonly 0: Column<T> }
  * type Created = PickFromTable<"todos", "id" | "title">
  * // => { id: number; title: string }
  */
-type PickFromTable<T extends TableName, F extends Column<T>> = Simplify<
-  Pick<Row<T>, F>
+type PickFromTable<T extends TableName, F extends ColumnName<T>> = Simplify<
+  Pick<Selectable<T>, F>
 >
 
 /**
  * Turn a column's value into what the database stores, and back. k skips
  * `null` and `undefined`, so a nullable column stays SQL `NULL`
  */
-type Transform<V> = {
+type ColumnTransform<V> = {
   /** Run on the data of `create*` and `update*`, eg. `JSON.stringify` */
   write?: (value: NonNullable<V>) => unknown
 
@@ -87,7 +87,7 @@ type OneRelation<S extends TableName, T extends TableName> = {
   readonly many?: never
   readonly via?: never
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [Column<S>, Column<T>]
+  readonly on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /** A relation to many rows, eg. a todo's comments. Reads as an array */
@@ -96,7 +96,7 @@ type ManyRelation<S extends TableName, T extends TableName> = {
   readonly many: T
   readonly via?: never
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [Column<S>, Column<T>]
+  readonly on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /**
@@ -107,7 +107,7 @@ type Junction = {
   [J in TableName]: {
     readonly table: J
     /** `[column that points to this table, column that points to the related table]` */
-    readonly on: readonly [Column<J>, Column<J>]
+    readonly on: readonly [ColumnName<J>, ColumnName<J>]
   }
 }[TableName]
 
@@ -120,7 +120,7 @@ type ViaRelation<S extends TableName, T extends TableName> = {
   readonly many: T
   readonly via: Junction
   /** `[column of this table, column of the related table]` */
-  readonly on: readonly [Column<S>, Column<T>]
+  readonly on: readonly [ColumnName<S>, ColumnName<T>]
 }
 
 /** A relation from a table to any table */
@@ -139,14 +139,14 @@ type Model<T extends TableName> = {
    *
    * @default "id"
    */
-  readonly primaryKey?: Column<T>
+  readonly primaryKey?: ColumnName<T>
 
   /**
    * The transforms of each column, by the database's dialect. `buildK` calls
    * it once, with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`
    */
   readonly transforms?: (dialect: string) => {
-    readonly [C in Column<T>]?: Transform<Row<T>[C]>
+    readonly [C in ColumnName<T>]?: ColumnTransform<Selectable<T>[C]>
   }
 
   /**
@@ -154,7 +154,7 @@ type Model<T extends TableName> = {
    * filters them by. A name must not be a column of this table
    */
   readonly relations?: Readonly<Record<string, Relation<T>>> & {
-    readonly [C in Column<T>]?: never
+    readonly [C in ColumnName<T>]?: never
   }
 }
 
@@ -190,7 +190,7 @@ type Operators<V> = {
 type WhereValue<V> = V | readonly NonNullable<V>[] | Operators<V>
 
 type ColumnWhere<T extends TableName> = {
-  readonly [C in Column<T>]?: WhereValue<Row<T>[C]>
+  readonly [C in ColumnName<T>]?: WhereValue<Selectable<T>[C]>
 }
 
 /** A table's relations, by the name a read includes them as */
@@ -244,7 +244,7 @@ type Where<M extends Models, T extends TableName> = ColumnWhere<T> & {
 type CheckWhere<M extends Models, T extends TableName, W> = {
   [P in keyof W]: P extends keyof RelationsOf<M, T>
     ? CheckRelationWhere<M, RelationsOf<M, T>[P], W[P]>
-    : P extends Column<T>
+    : P extends ColumnName<T>
       ? W[P]
       : never
 }
@@ -266,21 +266,21 @@ type PrimaryKeyOf<M extends Models, T extends TableName> = (T extends keyof M
     ? P
     : "id"
   : "id") &
-  Column<T>
+  ColumnName<T>
 
 /**
  * Sort by one or more columns, eg. `{ created_at: "desc", id: "asc" }`. The
  * order of the keys is the order of the sort
  */
 type OrderBy<T extends TableName> = {
-  readonly [C in Column<T>]?: "asc" | "desc"
+  readonly [C in ColumnName<T>]?: "asc" | "desc"
 }
 
 /**
  * Turn each key an `orderBy` does not know into `never`, as `CheckWhere` does
  */
 type CheckOrderBy<T extends TableName, O> = {
-  [P in keyof O]: P extends Column<T> ? O[P] : never
+  [P in keyof O]: P extends ColumnName<T> ? O[P] : never
 }
 
 /** The options each read and write of k takes */
@@ -296,12 +296,12 @@ export type {
   CallOptions,
   CheckOrderBy,
   CheckWhere,
-  Column,
-  Transform,
+  ColumnName,
+  ColumnTransform,
   ColumnWhere,
   Fields,
   FirstField,
-  InsertRow,
+  Insertable,
   Junction,
   ManyRelation,
   Model,
@@ -314,10 +314,10 @@ export type {
   PrimaryKeyOf,
   Relation,
   RelationsOf,
-  Row,
+  Selectable,
   TableName,
   TargetOf,
-  UpdateRow,
+  Updateable,
   ViaRelation,
   Where,
   WhereValue,

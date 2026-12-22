@@ -2,14 +2,14 @@ import { updateRows } from "./utils/update-rows.ts"
 import type { Context } from "#self/context.ts"
 import type {
   CallOptions,
-  Column,
+  ColumnName,
   Fields,
   Models,
   PrimaryKeyOf,
   PickFromTable,
-  Row,
+  Selectable,
   TableName,
-  UpdateRow,
+  Updateable,
   Where,
 } from "#self/types.ts"
 import { getFields } from "#self/utils/get-fields.ts"
@@ -18,7 +18,7 @@ import { writeMatching } from "#self/utils/write-matching.ts"
 
 const bindUpdateMany =
   <M extends Models>(context: Context) =>
-  async <const T extends TableName, const F extends Column<T>>(
+  async <const T extends TableName, const F extends ColumnName<T>>(
     table: T,
     {
       where,
@@ -28,11 +28,11 @@ const bindUpdateMany =
       ...batchOptions
     }: {
       readonly where: Where<M, T>
-      readonly data: UpdateRow<T>
+      readonly data: Updateable<T>
       /** The columns of each updated row to return, sent as the statement's `RETURNING` */
       readonly fields: Fields<T, F>
     } & CallOptions &
-      BatchOptions<Row<T>[PrimaryKeyOf<M, T>], PickFromTable<T, F>[]>
+      BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], PickFromTable<T, F>[]>
   ): Promise<PickFromTable<T, F>[]> => {
     const columns = getFields(fields, { fn: "updateMany", name: table })
     const results = await writeMatching(

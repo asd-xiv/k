@@ -5,12 +5,12 @@ import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 import { buildK, KNotFoundError, KValidationError } from "@asd14/k"
-import type { K, KQueryContext, Models } from "@asd14/k"
+import type { KInstance, KQueryContext, Models } from "@asd14/k"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
 
-let k: K<TestModels>
+let k: KInstance<TestModels>
 
 beforeEach(async () => {
   k = await buildTestK()
@@ -325,7 +325,7 @@ describe("README :: How to :: valid", () => {
      * comments and their authors
      */
     const findOpenTodos = (
-      k: K<TestModels>,
+      k: KInstance<TestModels>,
       { ownerId }: { ownerId: number }
     ) =>
       k.findMany("todos", {

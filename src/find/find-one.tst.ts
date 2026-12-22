@@ -1,9 +1,9 @@
 import { describe, expect, test } from "tstyche"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import type { K } from "#self/build-k.ts"
+import type { KInstance } from "#self/build-k.ts"
 
-declare const k: K<TestModels>
+declare const k: KInstance<TestModels>
 
 describe("find/find-one :: findOne :: valid", () => {
   test("given [fields and includes] should [return the row or undefined]", async () => {

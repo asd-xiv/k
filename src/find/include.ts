@@ -11,7 +11,7 @@ import { runIncludePlans } from "./utils/run-read-plan.ts"
 import { toIncludePlans } from "./utils/to-read-plan.ts"
 import type { Context, RuntimeRow } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
-import type { CallOptions, Models, Row, TableName } from "#self/types.ts"
+import type { CallOptions, Models, Selectable, TableName } from "#self/types.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
 import { isValue } from "#self/utils/is-value.ts"
 
@@ -20,7 +20,7 @@ const bindInclude =
   async <
     const T extends TableName,
     const I extends Include<M, T>,
-    R extends Pick<Row<T>, LinkKeysOf<M, T, I>>,
+    R extends Pick<Selectable<T>, LinkKeysOf<M, T, I>>,
   >(
     table: T,
     rows: readonly R[],

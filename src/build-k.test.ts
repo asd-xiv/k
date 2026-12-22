@@ -1,12 +1,12 @@
 import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
-import type { K } from "./build-k.ts"
+import type { KInstance } from "./build-k.ts"
 import { KNotFoundError } from "./k-error.ts"
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
 
-let k: K<TestModels>
+let k: KInstance<TestModels>
 
 beforeEach(async () => {
   k = await buildTestK()

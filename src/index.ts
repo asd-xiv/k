@@ -1,13 +1,13 @@
 export { buildK } from "./build-k.ts"
 export { KError, KNotFoundError, KValidationError } from "./k-error.ts"
 
-export type { K } from "./build-k.ts"
+export type { KFactory, KInstance } from "./build-k.ts"
 export type {
   CallOptions,
-  Column,
-  Transform,
+  ColumnName,
+  ColumnTransform,
   Fields,
-  InsertRow,
+  Insertable,
   Junction,
   ManyRelation,
   Model,
@@ -16,9 +16,9 @@ export type {
   Operators,
   OrderBy,
   Relation,
-  Row,
+  Selectable,
   TableName,
-  UpdateRow,
+  Updateable,
   ViaRelation,
   Where,
   WhereValue,

@@ -2,9 +2,9 @@ import { insertRows } from "./utils/insert-rows.ts"
 import type { Context } from "#self/context.ts"
 import type {
   CallOptions,
-  Column,
+  ColumnName,
   Fields,
-  InsertRow,
+  Insertable,
   PickFromTable,
   TableName,
 } from "#self/types.ts"
@@ -14,7 +14,7 @@ import type { BatchOptions } from "#self/utils/run-batches.ts"
 
 const bindCreateMany =
   (context: Context) =>
-  async <const T extends TableName, const F extends Column<T>>(
+  async <const T extends TableName, const F extends ColumnName<T>>(
     table: T,
     {
       data,
@@ -22,11 +22,11 @@ const bindCreateMany =
       label,
       ...batchOptions
     }: {
-      readonly data: readonly InsertRow<T>[]
+      readonly data: readonly Insertable<T>[]
       /** The columns of each new row to return, sent as the statement's `RETURNING` */
       readonly fields: Fields<T, F>
     } & CallOptions &
-      BatchOptions<InsertRow<T>, PickFromTable<T, F>[]>
+      BatchOptions<Insertable<T>, PickFromTable<T, F>[]>
   ): Promise<PickFromTable<T, F>[]> => {
     const columns = getFields(fields, { fn: "createMany", name: table })
     const results = await runBatches(
