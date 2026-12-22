@@ -44,8 +44,8 @@ const commentsModel = {
 const k = buildK({ db, models: [todosModel, commentsModel] })
 ```
 
-Model relations are plain object. No classes, no decorators. `k.db` is your knex
-instance and `k.include` adds relations to the rows of any knex query.
+Model relations are plain objects. No classes, no decorators. `k.db` is your
+knex instance and `k.include` adds relations to the rows of any knex query.
 
 **🧩 Fully typed**
 

@@ -1,6 +1,13 @@
+[![npm version](https://badge.fury.io/js/%40asd14%2Fk.svg)](https://badge.fury.io/js/%40asd14%2Fk)
+![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
+![stage](https://img.shields.io/badge/stage-alpha-orange)
+
 # @asd14/k
 
 > Syntax sugar + typed reads and writes over knex.
+
+> [!WARNING]\
+> Alpha: don't use in production.
 
 <!-- The features copy the code and the text above the 'should' rule of each
 principle in docs/SPEC.md. Update them together -->
@@ -30,8 +37,8 @@ const commentsModel = {
 const k = buildK({ db, models: [todosModel, commentsModel] })
 ```
 
-Model relations are plain object. No classes, no decorators. `k.db` is your knex
-instance and `k.include` adds relations to the rows of any knex query.
+Model relations are plain objects. No classes, no decorators. `k.db` is your
+knex instance and `k.include` adds relations to the rows of any knex query.
 
 **🧩 Fully typed**
 
