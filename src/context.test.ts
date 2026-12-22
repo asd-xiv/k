@@ -11,14 +11,16 @@ describe("context :: toRuntimeModels :: valid", () => {
   test("given [relations] should [name each relation's table and columns]", () => {
     const models = toRuntimeModels({
       dialect: sqlite3,
-      models: {
-        todos: {
+      models: [
+        {
+          table: "todos",
           relations: {
             owner: { one: "users", on: ["owner_id", "id"] },
             comments: { many: "comments", on: ["id", "todo_id"] },
           },
         },
-        comments: {
+        {
+          table: "comments",
           relations: {
             tags: {
               many: "tags",
@@ -27,7 +29,7 @@ describe("context :: toRuntimeModels :: valid", () => {
             },
           },
         },
-      },
+      ],
     })
 
     deepStrictEqual(readModel({ models }, "todos").relations, {
@@ -62,7 +64,7 @@ describe("context :: toRuntimeModels :: valid", () => {
   test("given [a model with or without a primaryKey] should [keep it, or default it to id]", () => {
     const models = toRuntimeModels({
       dialect: sqlite3,
-      models: { todos: {}, tags: { primaryKey: "slug" } },
+      models: [{ table: "todos" }, { table: "tags", primaryKey: "slug" }],
     })
 
     strictEqual(readModel({ models }, "todos").primaryKey, "id")
@@ -74,15 +76,16 @@ describe("context :: toRuntimeModels :: valid", () => {
 
     toRuntimeModels({
       dialect: sqlite3,
-      models: {
-        todos: {
+      models: [
+        {
+          table: "todos",
           transforms: (dialect: string) => {
             dialects.push(dialect)
 
             return { meta: JSON_TRANSFORM }
           },
         },
-      },
+      ],
     })
 
     deepStrictEqual(dialects, ["sqlite3"])
@@ -91,7 +94,9 @@ describe("context :: toRuntimeModels :: valid", () => {
   test("given [transforms] should [run each on a value, and pass null and undefined as they are]", () => {
     const models = toRuntimeModels({
       dialect: sqlite3,
-      models: { todos: { transforms: () => ({ meta: JSON_TRANSFORM }) } },
+      models: [
+        { table: "todos", transforms: () => ({ meta: JSON_TRANSFORM }) },
+      ],
     })
     const {
       readers: { meta: read },
@@ -109,10 +114,35 @@ describe("context :: toRuntimeModels :: valid", () => {
 })
 
 describe("context :: toRuntimeModels :: invalid", () => {
-  test("given [a model that is not an object] should [throw a KValidationError]", () => {
+  test("given [models that are not an array] should [throw a KValidationError with what it got]", () => {
+    throws(() => toRuntimeModels({ dialect: sqlite3, models: { todos: {} } }), {
+      name: "KValidationError",
+      message:
+        "@asd14/k/buildK: the models must be an array, got { todos: Object }",
+    })
+  })
+
+  test("given [a model without the name of its table] should [throw a KValidationError naming its place in the list]", () => {
+    for (const model of ["todos", {}, { table: 1 }, undefined]) {
+      throws(
+        () =>
+          toRuntimeModels({
+            dialect: sqlite3,
+            models: [{ table: "todos" }, model],
+          }),
+        { name: "KValidationError", message: /models\[1\]/ }
+      )
+    }
+  })
+
+  test("given [two models of one table] should [throw a KValidationError naming the table]", () => {
     throws(
-      () => toRuntimeModels({ dialect: sqlite3, models: { todos: "x" } }),
-      KValidationError
+      () =>
+        toRuntimeModels({
+          dialect: sqlite3,
+          models: [{ table: "tags", primaryKey: "slug" }, { table: "tags" }],
+        }),
+      { name: "KValidationError", message: /'tags'/ }
     )
   })
 
@@ -121,7 +151,7 @@ describe("context :: toRuntimeModels :: invalid", () => {
       () =>
         toRuntimeModels({
           dialect: sqlite3,
-          models: { todos: { primaryKey: 1 } },
+          models: [{ table: "todos", primaryKey: 1 }],
         }),
       KValidationError
     )
@@ -132,7 +162,7 @@ describe("context :: toRuntimeModels :: invalid", () => {
       () =>
         toRuntimeModels({
           dialect: sqlite3,
-          models: { todos: { relations: "owner" } },
+          models: [{ table: "todos", relations: "owner" }],
         }),
       KValidationError
     )
@@ -156,7 +186,7 @@ describe("context :: toRuntimeModels :: invalid", () => {
         () =>
           toRuntimeModels({
             dialect: sqlite3,
-            models: { todos: { relations: { x: relation } } },
+            models: [{ table: "todos", relations: { x: relation } }],
           }),
         { name: "KValidationError", message: /'todos\.x'/ }
       )
@@ -168,11 +198,12 @@ describe("context :: toRuntimeModels :: invalid", () => {
       () =>
         toRuntimeModels({
           dialect: sqlite3,
-          models: {
-            posts: {
+          models: [
+            {
+              table: "posts",
               relations: { author: { one: "users", on: ["author", "id"] } },
             },
-          },
+          ],
         }),
       { name: "KValidationError", message: /'posts\.author'/ }
     )
@@ -183,7 +214,7 @@ describe("context :: toRuntimeModels :: invalid", () => {
       () =>
         toRuntimeModels({
           dialect: sqlite3,
-          models: { todos: { transforms: {} } },
+          models: [{ table: "todos", transforms: {} }],
         }),
       KValidationError
     )
@@ -195,7 +226,9 @@ describe("context :: toRuntimeModels :: invalid", () => {
         () =>
           toRuntimeModels({
             dialect: sqlite3,
-            models: { todos: { transforms: () => ({ meta: transform }) } },
+            models: [
+              { table: "todos", transforms: () => ({ meta: transform }) },
+            ],
           }),
         { name: "KValidationError", message: /'todos\.meta'/ }
       )

@@ -1,4 +1,4 @@
-import type { AppK } from "../../db.ts"
+import type { AppK } from "../../index.db.ts"
 
 /**
  * Find the todos whose title contains a text, each with its first comment. A

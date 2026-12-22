@@ -19,7 +19,7 @@ import type {
   GetOneFn,
   IncludeFn,
 } from "./reads/index.ts"
-import type { Models, NoKeys } from "./types.ts"
+import type { Models } from "./types.ts"
 import {
   buildCreateMany,
   buildCreate,
@@ -103,7 +103,7 @@ type KInstance<M extends Models> = {
  * type instantiations
  *
  * @throws {KValidationError} On a model k cannot read, eg. a relation without
- *   `on`
+ *   `on`, and on two models of one table
  *
  * @example
  * import knex from "knex"
@@ -113,9 +113,12 @@ type KInstance<M extends Models> = {
  *
  * const k = buildK({
  *   db,
- *   models: {
- *     todos: { relations: { comments: { many: "comments", on: ["id", "todo_id"] } } },
- *   },
+ *   models: [
+ *     {
+ *       table: "todos",
+ *       relations: { comments: { many: "comments", on: ["id", "todo_id"] } },
+ *     },
+ *   ],
  * })
  *
  * await k.findMany("todos", {
@@ -125,7 +128,7 @@ type KInstance<M extends Models> = {
  * })
  * // => [{ id: 1, title: "Buy milk", comments: [{ body: "Oat milk" }] }]
  */
-const buildK = <const M extends Models = NoKeys>({
+const buildK = <const M extends Models = readonly []>({
   db,
   models,
 }: {
@@ -134,9 +137,9 @@ const buildK = <const M extends Models = NoKeys>({
 
   /**
    * The model of each table with relations, transforms or a primary key other
-   * than `id`, by the table's name
+   * than `id`
    *
-   * @default {}
+   * @default []
    */
   models?: M
 }): KInstance<M> => {

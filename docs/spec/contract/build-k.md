@@ -5,10 +5,10 @@
 `buildK` binds every function to a knex instance and the Models, and returns
 `k`.
 
-| Option   | Takes                                                                                                             |
-| :------- | :---------------------------------------------------------------------------------------------------------------- |
-| `db`     | a knex instance of the `pg` or `better-sqlite3` client                                                            |
-| `models` | the Models, keyed by table. A table without Relations, Transforms or a primary key other than `id` needs no Model |
+| Option   | Takes                                                                                                                    |
+| :------- | :----------------------------------------------------------------------------------------------------------------------- |
+| `db`     | a knex instance of the `pg` or `better-sqlite3` client                                                                   |
+| `models` | an array of Models, one per table. A table without Relations, Transforms or a primary key other than `id` needs no Model |
 
 | Member of `k`                                                                | Is                                                                     |
 | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
@@ -29,35 +29,43 @@ declare module "knex/types/tables.js" {
   }
 }
 
-const models = {
-  todos: {
-    transforms: dialect => ({
-      meta:
-        dialect === "sqlite3"
-          ? { write: JSON.stringify, read: JSON.parse }
-          : { write: JSON.stringify },
-    }),
-  },
-  comments: {
-    relations: {
-      author: { one: "users", on: ["author_id", "id"] },
-      replies: { many: "comments", on: ["id", "parent_id"] },
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
+const todosModel = {
+  table: "todos",
+  transforms: dialect => ({
+    meta:
+      dialect === "sqlite3"
+        ? { write: JSON.stringify, read: JSON.parse }
+        : { write: JSON.stringify },
+  }),
+} satisfies Model<"todos">
+
+const commentsModel = {
+  table: "comments",
+  relations: {
+    author: { one: "users", on: ["author_id", "id"] },
+    replies: { many: "comments", on: ["id", "parent_id"] },
+    tags: {
+      many: "tags",
+      via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+      on: ["id", "slug"],
     },
   },
-  tags: { primaryKey: "slug" },
-} satisfies Models
+} satisfies Model<"comments">
+
+const tagsModel = {
+  table: "tags",
+  primaryKey: "slug",
+} satisfies Model<"tags">
+
+const k = buildK({ db, models: [todosModel, commentsModel, tagsModel] })
 ```
 
-| Field        | Means                                                                 | Default |
-| :----------- | :-------------------------------------------------------------------- | :------ |
-| `primaryKey` | the column `updateOne`, `deleteOne` and a batched write find a row by | `"id"`  |
-| `transforms` | the Transform of each column, by the dialect                          | -       |
-| `relations`  | the Relations of the table, by name                                   | -       |
+| Field        | Means                                                                 | Default  |
+| :----------- | :-------------------------------------------------------------------- | :------- |
+| `table`      | the name of the table in knex's `Tables`                              | required |
+| `primaryKey` | the column `updateOne`, `deleteOne` and a batched write find a row by | `"id"`   |
+| `transforms` | the Transform of each column, by the dialect                          | -        |
+| `relations`  | the Relations of the table, by name                                   | -        |
 
 ### Relations
 
@@ -109,7 +117,8 @@ const todo = await k.transaction(async trx => {
 | Given                                                                                      | Throws             |
 | :----------------------------------------------------------------------------------------- | :----------------- |
 | a `db` that is not a knex instance, or whose dialect is neither `postgresql` nor `sqlite3` | `KValidationError` |
-| a Model that is not an object, or a `primaryKey` not a string                              | `KValidationError` |
+| `models` that is not an array, or two Models of one `table`                                | `KValidationError` |
+| a Model that is not an object with a string `table`, or a `primaryKey` not a string        | `KValidationError` |
 | a Relation of none of the 3 [shapes](#relations)                                           | `KValidationError` |
 | a Relation with the name of a Link column of its table                                     | `KValidationError` |
 | `transforms` that does not return an object of `{ read, write }`                           | `KValidationError` |

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "tstyche"
 
-import type { Todo } from "../../../examples/todos/todos.model.ts"
+import type { Todo } from "#example/src/todos/todos.model.ts"
 import type { TestModels } from "#self/_test-utils/models.ts"
 import type { KInstance } from "#self/build-k.ts"
 

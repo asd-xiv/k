@@ -365,7 +365,7 @@ I wrote the same 3 tasks with each tool, on Postgres 19, with 100,000 todos and
 
 | Tool         | Replaces knex | Type mistakes caught, of 16 | Setup, tokens | Tasks, tokens | Find, ms | Install, MB |
 | :----------- | :------------ | --------------------------: | ------------: | ------------: | -------: | ----------: |
-| k            | no            |                          16 |           238 |           307 |     4.55 |         4.6 |
+| k            | no            |                          16 |           255 |           307 |     4.55 |         4.6 |
 | knex by hand | -             |                           6 |           147 |           488 |     4.19 |         3.8 |
 | Prisma       | yes           |                           9 |           264 |           282 |     4.99 |        78.0 |
 | Drizzle      | yes           |                          14 |           388 |           446 |    14.52 |        11.0 |

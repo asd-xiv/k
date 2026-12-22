@@ -7,14 +7,14 @@ const GIT_IGNORE_PATTERNS = getIgnorePatterns(
 )
 
 const SRC_FILES = ["src/**/*.ts"]
-const EXAMPLE_FILES = ["examples/**/*.ts"]
+const EXAMPLE_FILES = ["example/**/*.ts"]
 const TEST_FILES = ["src/**/*.test.ts", "src/_test-utils/**/*.ts"]
 const TYPE_TEST_FILES = ["src/**/*.tst.ts"]
 const DEV_FILES = ["eslint.config.js", "commitlint.config.js"]
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
-  { ignores: [...GIT_IGNORE_PATTERNS, "examples/db/**"] },
+  { ignores: [...GIT_IGNORE_PATTERNS, "example/db/**"] },
   {
     files: SRC_FILES,
     ...tsConfig,

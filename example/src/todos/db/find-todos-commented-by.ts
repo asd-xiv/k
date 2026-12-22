@@ -1,4 +1,4 @@
-import type { AppK } from "../../db.ts"
+import type { AppK } from "../../index.db.ts"
 
 /**
  * Find the 10 newest todos a user commented on, by the user's name, each with

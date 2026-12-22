@@ -2,7 +2,7 @@ import _buildKnex from "knex"
 import type { Knex } from "knex"
 
 import { MODELS } from "./models.ts"
-import KNEX_CONFIG from "../../examples/db/knexfile.js"
+import KNEX_CONFIG from "#example/db/knexfile.js"
 import { buildK } from "#self/build-k.ts"
 import { toRuntimeModels } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
@@ -15,7 +15,7 @@ const TEST_DB_URL = process.env["K_TEST_DB_URL"]
 
 /**
  * Connect to the Postgres at `K_TEST_DB_URL`, else to the in-memory SQLite of
- * `examples/`
+ * `example/`
  */
 const buildKnex = (config: Partial<Knex.Config> = {}): Knex =>
   TEST_DB_URL === undefined
@@ -28,7 +28,7 @@ const buildKnex = (config: Partial<Knex.Config> = {}): Knex =>
       })
 
 /**
- * Build a k on the tables and models of `examples/`, with the rows of its seeds
+ * Build a k on the tables and models of `example/`, with the rows of its seeds
  * unless `isSeeded` is false. Destroy its `db` after the tests
  */
 const buildTestK = async ({ isSeeded = true }: { isSeeded?: boolean } = {}) => {

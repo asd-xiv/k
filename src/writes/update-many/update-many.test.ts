@@ -47,13 +47,14 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
   test("given [a where on a column with a write transform] should [match the value as given]", async () => {
     const shoutingK = buildK({
       db: k.db,
-      models: {
-        todos: {
+      models: [
+        {
+          table: "todos",
           transforms: () => ({
             title: { write: (title: string) => title.toUpperCase() },
           }),
         },
-      },
+      ],
     })
 
     deepStrictEqual(

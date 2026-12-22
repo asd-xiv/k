@@ -1,9 +1,9 @@
 import type { Model } from "@asd14/k"
 import type { Knex } from "knex"
 
-/**
- * Comment TS type, the same as the DB shape
- */
+//
+// Comment TS type, the same as the DB shape
+//
 
 const COMMENT_STATUSES = ["approved", "pending"] as const
 type CommentStatus = (typeof COMMENT_STATUSES)[number]
@@ -18,9 +18,9 @@ type Comment = {
   created_at: string
 }
 
-/**
- * Knex Table registration, now both `k` and `knex` see the same types
- */
+//
+// Knex Table registration, now both `k` and `knex` see the same types
+//
 
 type CommentInsert = Omit<Comment, "id">
 
@@ -30,11 +30,12 @@ declare module "knex/types/tables.js" {
   }
 }
 
-/**
- * K's relational syntax sugar
- */
+//
+// K's relational syntax sugar
+//
 
 const commentsModel = {
+  table: "comments",
   relations: {
     author: { one: "users", on: ["author_id", "id"] },
     parent: { one: "comments", on: ["parent_id", "id"] },

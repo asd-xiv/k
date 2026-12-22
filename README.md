@@ -8,23 +8,26 @@ principle in docs/SPEC.md. Update them together -->
 **🪶 Syntax sugar over knex**
 
 ```ts
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
+const todosModel = {
+  table: "todos",
+  relations: {
+    owner: { one: "users", on: ["owner_id", "id"] },
+    comments: { many: "comments", on: ["id", "todo_id"] },
+  },
+} satisfies Model<"todos">
+
+const commentsModel = {
+  table: "comments",
+  relations: {
+    tags: {
+      many: "tags",
+      via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+      on: ["id", "slug"],
     },
   },
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
-    },
-  },
-} satisfies Models
+} satisfies Model<"comments">
+
+const k = buildK({ db, models: [todosModel, commentsModel] })
 ```
 
 Model relations are plain object. No classes, no decorators. `k.db` is your knex
@@ -182,21 +185,22 @@ npx skills add asd-xiv/k/.ai
    then the column of the related table:
 
    ```ts
-   import type { Models } from "@asd14/k"
+   import type { Model } from "@asd14/k"
 
-   const models = {
-     todos: {
-       relations: {
-         owner: { one: "users", on: ["owner_id", "id"] },
-         comments: { many: "comments", on: ["id", "todo_id"] },
-       },
+   const todosModel = {
+     table: "todos",
+     relations: {
+       owner: { one: "users", on: ["owner_id", "id"] },
+       comments: { many: "comments", on: ["id", "todo_id"] },
      },
-     comments: {
-       relations: {
-         author: { one: "users", on: ["author_id", "id"] },
-       },
+   } satisfies Model<"todos">
+
+   const commentsModel = {
+     table: "comments",
+     relations: {
+       author: { one: "users", on: ["author_id", "id"] },
      },
-   } satisfies Models
+   } satisfies Model<"comments">
    ```
 
    A relation's name must not be a column of its table.
@@ -208,7 +212,7 @@ npx skills add asd-xiv/k/.ai
    import knex from "knex"
 
    const db = knex({ client: "pg", connection: process.env["DATABASE_URL"] })
-   const k = buildK({ db, models })
+   const k = buildK({ db, models: [todosModel, commentsModel] })
    ```
 
    Written inside the `buildK` call, `knex()` costs the type checker ~27,000
@@ -595,18 +599,18 @@ Keep the `Tables` entry and the model of each table in the folder of the feature
 that owns it:
 
 ```text
-src/
-├── db.ts                        # builds k from every model
 ├── db/
 │   └── knexfile.js              # the knex config
-├── users/
-│   └── users.model.ts
-├── todos/
-│   ├── todos.model.ts           # the Tables entry, the model and its types
-│   └── db/
-│       └── find-open-todos.ts
-└── comments/
-    └── comments.model.ts
+└── src/
+    ├── index.db.ts              # builds k from every model
+    ├── users/
+    │   └── users.model.ts
+    ├── todos/
+    │   ├── todos.model.ts       # the Tables entry, the model and its types
+    │   └── db/
+    │       └── find-open-todos.ts
+    └── comments/
+        └── comments.model.ts
 ```
 
 1. **Declare the table and its model, in the feature's folder**
@@ -615,6 +619,10 @@ src/
    // comments/comments.model.ts
    import type { Model } from "@asd14/k"
    import type { Knex } from "knex"
+
+   //
+   // Comment TS type, the same as the DB shape
+   //
 
    const COMMENT_STATUSES = ["approved", "pending"] as const
    type CommentStatus = (typeof COMMENT_STATUSES)[number]
@@ -629,16 +637,24 @@ src/
      created_at: string
    }
 
-   // The database sets `id`, so an insert may leave it out
-   type NewComment = Omit<Comment, "id">
+   //
+   // Knex Table registration, now both `k` and `knex` see the same types
+   //
+
+   type CommentInsert = Omit<Comment, "id">
 
    declare module "knex/types/tables.js" {
      interface Tables {
-       comments: Knex.CompositeTableType<Comment, NewComment>
+       comments: Knex.CompositeTableType<Comment, CommentInsert>
      }
    }
 
+   //
+   // K's relational syntax sugar
+   //
+
    const commentsModel = {
+     table: "comments",
      relations: {
        author: { one: "users", on: ["author_id", "id"] },
        replies: { many: "comments", on: ["id", "parent_id"] },
@@ -646,32 +662,26 @@ src/
    } satisfies Model<"comments">
 
    export { COMMENT_STATUSES, commentsModel }
-   export type { Comment, CommentStatus, NewComment }
+   export type { Comment, CommentStatus }
    ```
 
-   Define `NewComment` here: only this file knows which columns the database
-   sets. Other files import the types from it
+   Define `CommentInsert` here: only this file knows which columns the database
+   sets. Another file reads it as `Insertable<"comments">`, from `@asd14/k`
 
 2. **Build k from every model**
 
    ```ts
-   // db.ts
+   // index.db.ts
    import { buildK } from "@asd14/k"
    import knex from "knex"
 
    import { commentsModel } from "./comments/comments.model.ts"
-   import KNEX_CONFIG from "./db/knexfile.js"
+   import KNEX_CONFIG from "../db/knexfile.js"
    import { todosModel } from "./todos/todos.model.ts"
    import { usersModel } from "./users/users.model.ts"
 
-   const models = {
-     comments: commentsModel,
-     todos: todosModel,
-     users: usersModel,
-   }
-
    const db = knex(KNEX_CONFIG)
-   const k = buildK({ db, models })
+   const k = buildK({ db, models: [commentsModel, todosModel, usersModel] })
 
    type AppK = typeof k
 
@@ -683,7 +693,7 @@ src/
 
    ```ts
    // todos/db/find-open-todos.ts
-   import type { AppK } from "../../db.ts"
+   import type { AppK } from "../../index.db.ts"
 
    /**
     * Find the open todos of a user, newest first, each with its 2 newest
@@ -716,7 +726,7 @@ src/
 - Call k in place for a short query, eg.
   `k.deleteMany("comments", { where: { author: { name } } })`. A function would
   only repeat it
-- [examples/](examples/) runs this layout on SQLite
+- [example/](example/) runs this layout on SQLite
 
 ### Add relations to the rows of a knex query
 
@@ -762,17 +772,16 @@ declare module "knex/types/tables.js" {
 Name the junction table in `via`:
 
 ```ts
-const models = {
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
+const commentsModel = {
+  table: "comments",
+  relations: {
+    tags: {
+      many: "tags",
+      via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+      on: ["id", "slug"],
     },
   },
-} satisfies Models
+} satisfies Model<"comments">
 ```
 
 ```ts
@@ -802,18 +811,17 @@ await k.findMany("comments", {
 `better-sqlite3`, and each `k.transaction` calls it again:
 
 ```ts
-const models = {
-  todos: {
-    // node-postgres parses the jsonb it reads, but writes an array as a
-    // Postgres array, which jsonb rejects. SQLite stores and returns text
-    transforms: dialect => ({
-      meta:
-        dialect === "postgresql"
-          ? { write: JSON.stringify }
-          : { write: JSON.stringify, read: JSON.parse },
-    }),
-  },
-} satisfies Models
+const todosModel = {
+  table: "todos",
+  // node-postgres parses the jsonb it reads, but writes an array as a
+  // Postgres array, which jsonb rejects. SQLite stores and returns text
+  transforms: dialect => ({
+    meta:
+      dialect === "postgresql"
+        ? { write: JSON.stringify }
+        : { write: JSON.stringify, read: JSON.parse },
+  }),
+} satisfies Model<"todos">
 ```
 
 ```ts
@@ -871,9 +879,10 @@ await k.deleteMany("todos", {
 a row by:
 
 ```ts
-const models = {
-  tags: { primaryKey: "slug" },
-} satisfies Models
+const tagsModel = {
+  table: "tags",
+  primaryKey: "slug",
+} satisfies Model<"tags">
 ```
 
 ```ts
@@ -891,7 +900,7 @@ await k.updateOne("tags", {
 k/
 ├── .ai/skills/        # the use-asd14-k skill
 ├── .docker/           # the Postgres of the integration tests
-├── examples/          # a small todo app, the tests run on its tables and rows
+├── example/           # a small todo app, the tests run on its tables and rows
 └── src/
     ├── build-k.ts     # binds each function to a knex instance and the models
     ├── context.ts     # reads the models
@@ -912,10 +921,10 @@ k/
 A test runs on both databases. Name it `*.postgresql.test.ts` or
 `*.sqlite3.test.ts` to run it on one.
 
-Run the examples:
+Run the example:
 
 ```sh
-node --conditions=@asd14/k/source examples/queries.ts
+node --conditions=@asd14/k/source example/src/index.ts
 ```
 
 ## License

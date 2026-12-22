@@ -39,7 +39,9 @@
     "#self/*.ts": {
       "@asd14/k/source": "./src/*.ts",
       "default": "./dist/*.js"
-    }
+    },
+    "#example/*.js": "./example/*.js",
+    "#example/*.ts": "./example/*.ts"
   },
   "files": [
     "dist",
@@ -60,8 +62,8 @@
     "typecheck:code": "tsc --project ./.tsconfig/code.json",
     "typecheck:other": "tsc --project ./.tsconfig/other.json",
     "typecheck:tests": "tsc --project ./.tsconfig/tests.json",
-    "typecheck:examples": "tsc --project ./.tsconfig/examples.json",
-    "typecheck": "npm run typecheck:code && npm run typecheck:tests && npm run typecheck:examples && npm run typecheck:other",
+    "typecheck:example": "tsc --project ./.tsconfig/example.json",
+    "typecheck": "npm run typecheck:code && npm run typecheck:tests && npm run typecheck:example && npm run typecheck:other",
     "----TEST": "",
     "unit-test": "node --conditions=@asd14/k/source --test 'src/**/!(*.*).test.ts' 'src/**/*.sqlite3.test.ts'",
     "start:db": "docker compose --file .docker/k-test-pg.yml up --detach --wait",

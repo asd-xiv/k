@@ -4,13 +4,13 @@
  * root:
  *
  * ```sh
- * node --conditions=@asd14/k/source examples/queries.ts
+ * node --conditions=@asd14/k/source example/src/index.ts
  * ```
  */
 
 import { KNotFoundError } from "@asd14/k"
 
-import { k } from "./db.ts"
+import { k } from "./index.db.ts"
 import { findOpenTodos } from "./todos/db/find-open-todos.ts"
 import { findTodosByTitle } from "./todos/db/find-todos-by-title.ts"
 import { findTodosCommentedBy } from "./todos/db/find-todos-commented-by.ts"

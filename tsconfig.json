@@ -5,7 +5,7 @@
     { "path": "./.tsconfig/code.json" },
     { "path": "./.tsconfig/tstyche.json" },
     { "path": "./.tsconfig/tests.json" },
-    { "path": "./.tsconfig/examples.json" },
+    { "path": "./.tsconfig/example.json" },
     { "path": "./.tsconfig/other.json" }
   ]
 }

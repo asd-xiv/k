@@ -4,7 +4,7 @@
 import knex from "knex"
 import type { Knex } from "knex"
 import { buildK } from "@asd14/k"
-import type { Models } from "@asd14/k"
+import type { Model } from "@asd14/k"
 
 type User = { id: number; name: string }
 type Todo = { id: number; owner_id: number; title: string; status: "open" | "done" }
@@ -18,20 +18,21 @@ declare module "knex/types/tables.js" {
   }
 }
 
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
-    },
+const todosModel = {
+  table: "todos",
+  relations: {
+    owner: { one: "users", on: ["owner_id", "id"] },
+    comments: { many: "comments", on: ["id", "todo_id"] },
   },
-  comments: {
-    relations: { author: { one: "users", on: ["author_id", "id"] } },
-  },
-} satisfies Models
+} satisfies Model<"todos">
+
+const commentsModel = {
+  table: "comments",
+  relations: { author: { one: "users", on: ["author_id", "id"] } },
+} satisfies Model<"comments">
 
 const db = knex({ client: "pg", connection: process.env.DATABASE_URL })
-const k = buildK({ db, models })
+const k = buildK({ db, models: [todosModel, commentsModel] })
 
 await k.findMany("todos", { fields: ["id"], limit: 10 })
 // => []

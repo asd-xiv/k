@@ -1,5 +1,5 @@
 ---
-version: 0.3.0
+version: 0.4.0
 status: ready
 stage: alpha
 ---
@@ -36,23 +36,26 @@ The problem k solves is in [docs/spec/why.md](spec/why.md). Its terms are in
 ### 1. 🪶 Syntax sugar over knex
 
 ```ts
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
+const todosModel = {
+  table: "todos",
+  relations: {
+    owner: { one: "users", on: ["owner_id", "id"] },
+    comments: { many: "comments", on: ["id", "todo_id"] },
+  },
+} satisfies Model<"todos">
+
+const commentsModel = {
+  table: "comments",
+  relations: {
+    tags: {
+      many: "tags",
+      via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+      on: ["id", "slug"],
     },
   },
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
-    },
-  },
-} satisfies Models
+} satisfies Model<"comments">
+
+const k = buildK({ db, models: [todosModel, commentsModel] })
 ```
 
 Model relations are plain object. No classes, no decorators. `k.db` is your knex

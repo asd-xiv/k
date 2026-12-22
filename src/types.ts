@@ -133,9 +133,20 @@ type Relation<S extends TableName> = {
 /**
  * A table's relations, transforms and primary key, as a plain object
  *
- * @see {@link models} for the object `buildK` receives
+ * @example
+ * const todosModel = {
+ *   table: "todos",
+ *   relations: {
+ *     owner: { one: "users", on: ["owner_id", "id"] },
+ *     comments: { many: "comments", on: ["id", "todo_id"] },
+ *   },
+ * } satisfies Model<"todos">
+ * @see {@link Models} for the list `buildK` receives
  */
 type Model<T extends TableName> = {
+  /** The name of the table, a key of knex's `Tables` */
+  table: T
+
   /**
    * The column `updateOne`, `deleteOne` and a batched write find a row by
    *
@@ -162,22 +173,15 @@ type Model<T extends TableName> = {
 }
 
 /**
- * The model of each table, by table name. A table without relations,
+ * The models of the tables, one per table. A table without relations,
  * transforms or a primary key other than `id` needs no model
  *
  * @example
- * const models = {
- *   todos: {
- *     relations: {
- *       owner: { one: "users", on: ["owner_id", "id"] },
- *       comments: { many: "comments", on: ["id", "todo_id"] },
- *     },
- *   },
- * } satisfies Models
- *
- * const k = buildK({ db, models })
+ * const k = buildK({ db, models: [todosModel, commentsModel] })
+ * @see {@link Model} to type each model. On a mistake in a list typed
+ *   `Models`, TypeScript can name the columns of another table
  */
-type Models = { readonly [T in TableName]?: Model<T> }
+type Models = readonly { [T in TableName]: Model<T> }[TableName][]
 
 /** Filter a column by comparison, eg. `{ gt: 5 }`, or by negation */
 type Operators<V> = {
@@ -196,12 +200,15 @@ type ColumnWhere<T extends TableName> = {
   readonly [C in ColumnName<T>]?: WhereValue<Selectable<T>[C]>
 }
 
+/** A table's model, or `{}` for a table without one */
+type ModelOf<
+  M extends Models,
+  T extends TableName,
+> = T extends M[number]["table"] ? Extract<M[number], { table: T }> : NoKeys
+
 /** A table's relations, by the name a read includes them as */
-type RelationsOf<M extends Models, T extends TableName> = T extends keyof M
-  ? M[T] extends { relations: infer R }
-    ? R
-    : NoKeys
-  : NoKeys
+type RelationsOf<M extends Models, T extends TableName> =
+  ModelOf<M, T> extends { relations: infer R } ? R : NoKeys
 
 /** The table a relation points to */
 type TargetOf<R> = R extends { one: infer T extends TableName }
@@ -262,10 +269,11 @@ type CheckRelationWhere<M extends Models, R, W> = W extends object
   : W
 
 /** The column `updateOne`, `deleteOne` and a batched write find a row by */
-type PrimaryKeyOf<M extends Models, T extends TableName> = (T extends keyof M
-  ? M[T] extends { primaryKey: infer P }
-    ? P
-    : "id"
+type PrimaryKeyOf<M extends Models, T extends TableName> = (ModelOf<
+  M,
+  T
+> extends { primaryKey: infer P }
+  ? P
   : "id") &
   ColumnName<T>
 

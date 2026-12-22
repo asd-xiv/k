@@ -3,6 +3,7 @@ import type { Knex } from "knex"
 
 import type { KDialect } from "./dialects/index.ts"
 import { KValidationError } from "./k-error.ts"
+import { formatShape } from "./utils/format-shape.ts"
 
 type ColumnFn = (value: unknown) => unknown
 
@@ -143,19 +144,16 @@ const toColumnFns = (
   return { readers, writers }
 }
 
+/** A model as the caller wrote it, with only its table checked */
+type NamedModel = Record<string, unknown> & { table: string }
+
+const isNamedModel = (input: unknown): input is NamedModel =>
+  isPlainObject(input) && typeof input["table"] === "string"
+
 const toRuntimeModel = (
-  table: string,
-  model: unknown,
+  { table, primaryKey = "id", relations = {}, transforms }: NamedModel,
   dialect: string
 ): RuntimeModel => {
-  if (!isPlainObject(model)) {
-    throw new KValidationError(
-      `@asd14/k/buildK: model of '${table}' must be an object`
-    )
-  }
-
-  const { primaryKey = "id", relations = {}, transforms } = model
-
   if (typeof primaryKey !== "string") {
     throw new KValidationError(
       `@asd14/k/buildK: model of '${table}' must have a string primaryKey`
@@ -192,19 +190,40 @@ const toRuntimeModel = (
   }
 }
 
+/** Check each model, and index them by table */
 const toRuntimeModels = ({
   dialect,
-  models = {},
+  models = [],
 }: {
   dialect: KDialect
-  models?: object
-}): Readonly<Record<string, RuntimeModel>> =>
-  Object.fromEntries(
-    Object.entries(models).map(([table, model]) => [
-      table,
-      toRuntimeModel(table, model, dialect.name),
-    ])
-  )
+  models?: unknown
+}): Readonly<Record<string, RuntimeModel>> => {
+  if (!Array.isArray(models)) {
+    throw new KValidationError(
+      `@asd14/k/buildK: the models must be an array, got ${formatShape(models)}`
+    )
+  }
+
+  const runtimeModels = new Map<string, RuntimeModel>()
+
+  for (const [index, model] of (models as unknown[]).entries()) {
+    if (!isNamedModel(model)) {
+      throw new KValidationError(
+        `@asd14/k/buildK: models[${String(index)}] must be an object with the name of its table, eg. { table: "todos" }, got ${formatShape(model)}`
+      )
+    }
+
+    if (runtimeModels.has(model.table)) {
+      throw new KValidationError(
+        `@asd14/k/buildK: a table must have one model, got two for '${model.table}'`
+      )
+    }
+
+    runtimeModels.set(model.table, toRuntimeModel(model, dialect.name))
+  }
+
+  return Object.fromEntries(runtimeModels)
+}
 
 /** Read a table's model, or the default model of a table without one */
 const readModel = (

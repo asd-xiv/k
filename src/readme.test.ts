@@ -1,11 +1,11 @@
 // The examples of README.md, word for word, on the tables and rows of
-// `examples/`. Update both together
+// `example/`. Update both together
 
 import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 import { buildK, KNotFoundError, KValidationError } from "@asd14/k"
-import type { KInstance, KQueryContext, Models } from "@asd14/k"
+import type { KInstance, KQueryContext, Model } from "@asd14/k"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
@@ -100,21 +100,25 @@ describe("README :: Features :: valid", () => {
 
 describe("README :: Quick Start :: valid", () => {
   test("given [the models and the read of the Quick Start] should [return the open todos of a user, each with its 2 newest comments]", async () => {
-    const models = {
-      todos: {
-        relations: {
-          owner: { one: "users", on: ["owner_id", "id"] },
-          comments: { many: "comments", on: ["id", "todo_id"] },
-        },
+    const todosModel = {
+      table: "todos",
+      relations: {
+        owner: { one: "users", on: ["owner_id", "id"] },
+        comments: { many: "comments", on: ["id", "todo_id"] },
       },
-      comments: {
-        relations: {
-          author: { one: "users", on: ["author_id", "id"] },
-        },
-      },
-    } satisfies Models
+    } satisfies Model<"todos">
 
-    const quickK = buildK({ db: k.db, models })
+    const commentsModel = {
+      table: "comments",
+      relations: {
+        author: { one: "users", on: ["author_id", "id"] },
+      },
+    } satisfies Model<"comments">
+
+    const quickK = buildK({
+      db: k.db,
+      models: [todosModel, commentsModel],
+    })
 
     const todos = await quickK.findMany("todos", {
       fields: ["id", "title"],
@@ -367,19 +371,18 @@ describe("README :: How to :: valid", () => {
   })
 
   test("given [Relate through a junction table] should [return its result]", async () => {
-    const models = {
-      comments: {
-        relations: {
-          tags: {
-            many: "tags",
-            via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-            on: ["id", "slug"],
-          },
+    const commentsModel = {
+      table: "comments",
+      relations: {
+        tags: {
+          many: "tags",
+          via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+          on: ["id", "slug"],
         },
       },
-    } satisfies Models
+    } satisfies Model<"comments">
 
-    const documentK = buildK({ db: k.db, models })
+    const documentK = buildK({ db: k.db, models: [commentsModel] })
 
     deepStrictEqual(
       await documentK.findMany("comments", {
@@ -400,20 +403,19 @@ describe("README :: How to :: valid", () => {
   })
 
   test("given [Store JSON in a column] should [return its result]", async () => {
-    const models = {
-      todos: {
-        // node-postgres parses the jsonb it reads, but writes an array as a
-        // Postgres array, which jsonb rejects. SQLite stores and returns text
-        transforms: dialect => ({
-          meta:
-            dialect === "postgresql"
-              ? { write: JSON.stringify }
-              : { write: JSON.stringify, read: JSON.parse },
-        }),
-      },
-    } satisfies Models
+    const todosModel = {
+      table: "todos",
+      // node-postgres parses the jsonb it reads, but writes an array as a
+      // Postgres array, which jsonb rejects. SQLite stores and returns text
+      transforms: dialect => ({
+        meta:
+          dialect === "postgresql"
+            ? { write: JSON.stringify }
+            : { write: JSON.stringify, read: JSON.parse },
+      }),
+    } satisfies Model<"todos">
 
-    const documentK = buildK({ db: k.db, models })
+    const documentK = buildK({ db: k.db, models: [todosModel] })
 
     deepStrictEqual(
       await documentK.findOne("todos", {
@@ -486,11 +488,12 @@ describe("README :: How to :: valid", () => {
   })
 
   test("given [Find rows by a primary key other than id] should [return its result]", async () => {
-    const models = {
-      tags: { primaryKey: "slug" },
-    } satisfies Models
+    const tagsModel = {
+      table: "tags",
+      primaryKey: "slug",
+    } satisfies Model<"tags">
 
-    const documentK = buildK({ db: k.db, models })
+    const documentK = buildK({ db: k.db, models: [tagsModel] })
 
     deepStrictEqual(
       await documentK.updateOne("tags", {

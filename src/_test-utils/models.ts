@@ -1,14 +1,9 @@
-import { commentsModel } from "../../examples/comments/comments.model.ts"
-import { tagsModel } from "../../examples/tags/tags.model.ts"
-import { todosModel } from "../../examples/todos/todos.model.ts"
-import { usersModel } from "../../examples/users/users.model.ts"
+import { commentsModel } from "#example/src/comments/comments.model.ts"
+import { tagsModel } from "#example/src/tags/tags.model.ts"
+import { todosModel } from "#example/src/todos/todos.model.ts"
+import { usersModel } from "#example/src/users/users.model.ts"
 
-const MODELS = {
-  comments: commentsModel,
-  tags: tagsModel,
-  todos: todosModel,
-  users: usersModel,
-}
+const MODELS = [commentsModel, tagsModel, todosModel, usersModel]
 
 type TestModels = typeof MODELS
 

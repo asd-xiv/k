@@ -1,5 +1,9 @@
 import type { Model } from "@asd14/k"
 
+//
+// Tag TS types, the same as the DB shape
+//
+
 type Tag = {
   slug: string
   name: string
@@ -11,6 +15,10 @@ type CommentTag = {
   tag_slug: string
 }
 
+//
+// Knex Table registration, now both `k` and `knex` see the same types
+//
+
 declare module "knex/types/tables.js" {
   interface Tables {
     tags: Tag
@@ -18,7 +26,12 @@ declare module "knex/types/tables.js" {
   }
 }
 
+//
+// K's relational syntax sugar
+//
+
 const tagsModel = {
+  table: "tags",
   primaryKey: "slug",
 } satisfies Model<"tags">
 

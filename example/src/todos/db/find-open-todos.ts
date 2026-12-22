@@ -1,4 +1,4 @@
-import type { AppK } from "../../db.ts"
+import type { AppK } from "../../index.db.ts"
 
 /**
  * Find the open todos of a user, newest first, each with its 2 newest comments

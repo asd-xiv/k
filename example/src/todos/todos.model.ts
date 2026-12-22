@@ -1,6 +1,10 @@
 import type { Model } from "@asd14/k"
 import type { Knex } from "knex"
 
+//
+// Todo TS type, the same as the DB shape
+//
+
 const TODO_STATUSES = ["open", "done"] as const
 type TodoStatus = (typeof TODO_STATUSES)[number]
 
@@ -13,16 +17,24 @@ type Todo = {
   meta: { labels: string[] } | null
 }
 
-// The database sets `id`, so an insert may leave it out
-type NewTodo = Omit<Todo, "id">
+//
+// Knex Table registration, now both `k` and `knex` see the same types
+//
+
+type TodoInsert = Omit<Todo, "id">
 
 declare module "knex/types/tables.js" {
   interface Tables {
-    todos: Knex.CompositeTableType<Todo, NewTodo>
+    todos: Knex.CompositeTableType<Todo, TodoInsert>
   }
 }
 
+//
+// K's relational syntax sugar
+//
+
 const todosModel = {
+  table: "todos",
   // node-postgres parses the jsonb it reads, but writes an array as a
   // Postgres array, which jsonb rejects. SQLite stores and returns text
   transforms: dialect => ({
@@ -38,4 +50,4 @@ const todosModel = {
 } satisfies Model<"todos">
 
 export { TODO_STATUSES, todosModel }
-export type { NewTodo, Todo, TodoStatus }
+export type { Todo, TodoStatus }

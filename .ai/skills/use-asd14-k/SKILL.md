@@ -22,23 +22,26 @@ together -->
 **🪶 Syntax sugar over knex**
 
 ```ts
-const models = {
-  todos: {
-    relations: {
-      owner: { one: "users", on: ["owner_id", "id"] },
-      comments: { many: "comments", on: ["id", "todo_id"] },
+const todosModel = {
+  table: "todos",
+  relations: {
+    owner: { one: "users", on: ["owner_id", "id"] },
+    comments: { many: "comments", on: ["id", "todo_id"] },
+  },
+} satisfies Model<"todos">
+
+const commentsModel = {
+  table: "comments",
+  relations: {
+    tags: {
+      many: "tags",
+      via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
+      on: ["id", "slug"],
     },
   },
-  comments: {
-    relations: {
-      tags: {
-        many: "tags",
-        via: { table: "comment_tags", on: ["comment_id", "tag_slug"] },
-        on: ["id", "slug"],
-      },
-    },
-  },
-} satisfies Models
+} satisfies Model<"comments">
+
+const k = buildK({ db, models: [todosModel, commentsModel] })
 ```
 
 Model relations are plain object. No classes, no decorators. `k.db` is your knex
@@ -129,15 +132,16 @@ type Todo = {
   meta: { labels: string[] } | null
 }
 
-type NewTodo = Omit<Todo, "id"> // the database sets id
+type TodoInsert = Omit<Todo, "id"> // the database sets id
 
 declare module "knex/types/tables.js" {
   interface Tables {
-    todos: Knex.CompositeTableType<Todo, NewTodo>
+    todos: Knex.CompositeTableType<Todo, TodoInsert>
   }
 }
 
 const todosModel = {
+  table: "todos",
   transforms: dialect => ({
     meta:
       dialect === "postgresql"
@@ -151,12 +155,13 @@ const todosModel = {
 } satisfies Model<"todos">
 
 export { TODO_STATUSES, todosModel }
-export type { NewTodo, Todo, TodoStatus }
+export type { Todo, TodoStatus }
 ```
 
 ```ts
 // comments/comments.model.ts
 const commentsModel = {
+  table: "comments",
   relations: {
     tags: {
       many: "tags",
@@ -167,7 +172,7 @@ const commentsModel = {
 } satisfies Model<"comments">
 
 // tags/tags.model.ts
-const tagsModel = { primaryKey: "slug" } satisfies Model<"tags">
+const tagsModel = { table: "tags", primaryKey: "slug" } satisfies Model<"tags">
 ```
 
 - `on` names the column of the table, then the column of the related table.
@@ -175,13 +180,13 @@ const tagsModel = { primaryKey: "slug" } satisfies Model<"tags">
   then the one that points to the related table
 - node-postgres parses the `jsonb` it reads, but writes an array as a Postgres
   array, which `jsonb` rejects. SQLite returns text
-- Import a table's types from its model file. In code that has only the table
-  name, use `Selectable<T>`, `Insertable<T>` or `Updateable<T>`
+- Import a row's type, eg. `Todo`, from its model file. For the other types, use
+  `Insertable<"todos">` and `Updateable<"todos">` from `@asd14/k`
 
 **Build k**:
 
 ```ts
-// db.ts
+// index.db.ts
 import knex from "knex"
 import { buildK } from "@asd14/k"
 
@@ -190,9 +195,8 @@ import { tagsModel } from "./tags/tags.model.ts"
 import { todosModel } from "./todos/todos.model.ts"
 import { usersModel } from "./users/users.model.ts"
 
-const models = { comments: commentsModel, tags: tagsModel, todos: todosModel, users: usersModel }
 const db = knex(KNEX_CONFIG)
-const k = buildK({ db, models })
+const k = buildK({ db, models: [commentsModel, tagsModel, todosModel, usersModel] })
 type AppK = typeof k // a function that takes k
 await k.db.destroy() // so a script can exit
 ```
@@ -301,9 +305,9 @@ await k.findMany("todos", { label: "feed/list", fields: ["title"], limit: 10 })
 - Keep the `Tables` entry, the model and the types of each table in the folder
   of the feature that owns it, eg. `comments/comments.model.ts`, typed with
   `satisfies Model<"comments">`
-  - Define the insert type there, eg. `NewComment`: only that file knows which
-    columns the database sets
-  - Build k once, from every model, eg. in `db.ts`
+  - Define the insert type there, eg. `CommentInsert`: only that file knows
+    which columns the database sets
+  - Build k once, from every model, eg. in `index.db.ts`
 - Call k in place for a short query. Write a function that takes `k` first only
   for a long one, so a caller can pass the `k` of a transaction
 - Run a query k does not cover on `k.db`, eg. `OR`, `LIKE`, aggregates and
