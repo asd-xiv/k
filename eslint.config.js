@@ -58,6 +58,23 @@ export default [
     },
   },
   {
+    files: SRC_FILES,
+    ignores: [...TEST_FILES, ...TYPE_TEST_FILES],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "/(dialects|reads|writes)/(?!index\\.ts)",
+              message: "Import a module of src/ through its index.ts",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: EXAMPLE_FILES,
     rules: {
       // An example reads as a reader's script: a top-level `const` holds a

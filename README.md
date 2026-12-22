@@ -896,12 +896,9 @@ k/
     ├── build-k.ts     # binds each function to a knex instance and the models
     ├── context.ts     # reads the models
     ├── dialects/      # what k does differently on Postgres and SQLite
-    ├── find/          # findMany, findOne, getOne, include
-    ├── create/        # create, createMany
-    ├── update/        # updateOne, updateMany
-    ├── delete/        # deleteOne, deleteMany
-    ├── count/         # count, exists
-    └── utils/         # where, a limit per group, batches
+    ├── reads/         # findMany, findOne, getOne, include, count, exists
+    ├── writes/        # create, update and delete, of one row or many
+    └── utils/         # what the reads and the writes share, eg. where
 ```
 
 | Script                     | Does                                                                                |

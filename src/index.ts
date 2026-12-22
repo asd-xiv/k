@@ -29,5 +29,5 @@ export type {
   Include,
   OneIncludeOptions,
   Result,
-} from "./find/find.types.ts"
+} from "./reads/index.ts"
 export type { KQueryContext } from "./utils/label-query.ts"

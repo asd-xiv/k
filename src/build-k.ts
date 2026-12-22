@@ -2,32 +2,40 @@ import type { Knex } from "knex"
 
 import { toRuntimeModels } from "./context.ts"
 import type { Context, KnexInstance } from "./context.ts"
-import { bindCount } from "./count/count.ts"
-import type { CountFn } from "./count/count.ts"
-import { bindExists } from "./count/exists.ts"
-import type { ExistsFn } from "./count/exists.ts"
-import { bindCreateMany } from "./create/create-many.ts"
-import type { CreateManyFn } from "./create/create-many.ts"
-import { bindCreate } from "./create/create.ts"
-import type { CreateFn } from "./create/create.ts"
-import { bindDeleteMany } from "./delete/delete-many.ts"
-import type { DeleteManyFn } from "./delete/delete-many.ts"
-import { bindDeleteOne } from "./delete/delete-one.ts"
-import type { DeleteOneFn } from "./delete/delete-one.ts"
-import { getDialect } from "./dialects/get-dialect.ts"
-import { bindFindMany } from "./find/find-many.ts"
-import type { FindManyFn } from "./find/find-many.ts"
-import { bindFindOne } from "./find/find-one.ts"
-import type { FindOneFn } from "./find/find-one.ts"
-import { bindGetOne } from "./find/get-one.ts"
-import type { GetOneFn } from "./find/get-one.ts"
-import { bindInclude } from "./find/include.ts"
-import type { IncludeFn } from "./find/include.ts"
+import { getDialect } from "./dialects/index.ts"
+import {
+  buildCount,
+  buildExists,
+  buildFindMany,
+  buildFindOne,
+  buildGetOne,
+  buildInclude,
+} from "./reads/index.ts"
+import type {
+  CountFn,
+  ExistsFn,
+  FindManyFn,
+  FindOneFn,
+  GetOneFn,
+  IncludeFn,
+} from "./reads/index.ts"
 import type { Models, NoKeys } from "./types.ts"
-import { bindUpdateMany } from "./update/update-many.ts"
-import type { UpdateManyFn } from "./update/update-many.ts"
-import { bindUpdateOne } from "./update/update-one.ts"
-import type { UpdateOneFn } from "./update/update-one.ts"
+import {
+  buildCreateMany,
+  buildCreate,
+  buildDeleteMany,
+  buildDeleteOne,
+  buildUpdateMany,
+  buildUpdateOne,
+} from "./writes/index.ts"
+import type {
+  CreateManyFn,
+  CreateFn,
+  DeleteManyFn,
+  DeleteOneFn,
+  UpdateManyFn,
+  UpdateOneFn,
+} from "./writes/index.ts"
 
 /** The functions `buildK` binds to a knex instance and the models */
 type KInstance<M extends Models> = Readonly<{
@@ -139,18 +147,18 @@ const buildK = <const M extends Models = NoKeys>({
 
   return {
     db: context.db,
-    findMany: bindFindMany<M>(context),
-    findOne: bindFindOne<M>(context),
-    getOne: bindGetOne<M>(context),
-    include: bindInclude<M>(context),
-    count: bindCount<M>(context),
-    exists: bindExists<M>(context),
-    create: bindCreate(context),
-    createMany: bindCreateMany(context),
-    updateOne: bindUpdateOne<M>(context),
-    updateMany: bindUpdateMany<M>(context),
-    deleteOne: bindDeleteOne<M>(context),
-    deleteMany: bindDeleteMany<M>(context),
+    findMany: buildFindMany<M>(context),
+    findOne: buildFindOne<M>(context),
+    getOne: buildGetOne<M>(context),
+    include: buildInclude<M>(context),
+    count: buildCount<M>(context),
+    exists: buildExists<M>(context),
+    create: buildCreate(context),
+    createMany: buildCreateMany(context),
+    updateOne: buildUpdateOne<M>(context),
+    updateMany: buildUpdateMany<M>(context),
+    deleteOne: buildDeleteOne<M>(context),
+    deleteMany: buildDeleteMany<M>(context),
     // knex resolves to the value the callback resolves to, which TypeScript
     // cannot follow
     transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(

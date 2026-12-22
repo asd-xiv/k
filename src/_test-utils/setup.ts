@@ -7,7 +7,7 @@ import { buildK } from "#self/build-k.ts"
 import type { KInstance } from "#self/build-k.ts"
 import { toRuntimeModels } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
-import { getDialect } from "#self/dialects/get-dialect.ts"
+import { getDialect } from "#self/dialects/index.ts"
 import type { Fields, Insertable, TableName } from "#self/types.ts"
 
 // The `integration-test` script sets it. Not `DATABASE_URL`, since the tests

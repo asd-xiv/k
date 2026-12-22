@@ -2,7 +2,7 @@ import { deepStrictEqual, ok, strictEqual, throws } from "node:assert"
 import { describe, test } from "node:test"
 
 import { readModel, toRuntimeModels } from "./context.ts"
-import { sqlite3 } from "./dialects/sqlite3.ts"
+import { sqlite3 } from "./dialects/sqlite3/sqlite3.ts"
 import { KValidationError } from "./k-error.ts"
 
 const JSON_TRANSFORM = { write: JSON.stringify, read: JSON.parse }

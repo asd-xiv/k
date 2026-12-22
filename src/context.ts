@@ -1,7 +1,7 @@
 import { isFunction, isPlainObject } from "@asd14/m"
 import type { Knex } from "knex"
 
-import type { KDialect } from "./dialects/dialect.ts"
+import type { KDialect } from "./dialects/index.ts"
 import { KValidationError } from "./k-error.ts"
 
 type ColumnFn = (value: unknown) => unknown

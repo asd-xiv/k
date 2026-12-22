@@ -1,7 +1,7 @@
 import type { Simplify } from "@asd14/m/types"
 import type { Knex } from "knex"
 
-import type { KDialect } from "./dialects/dialect.ts"
+import type { KDialect } from "./dialects/index.ts"
 
 /**
  * A table declared in knex's `Tables` interface. k reads every row type from
