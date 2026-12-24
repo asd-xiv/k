@@ -842,40 +842,48 @@ await k.findOne("todos", { fields: ["title", "meta"], where: { id: 3 } })
 
 ### Write many rows in batches
 
-`batchSize` splits a write into statements of that many rows. All batches run in
-one transaction, so a failed batch undoes them all:
+`batch` splits a write into statements of `size` rows. Each batch is saved as it
+runs. A failed batch throws, and the ones before it stay saved:
 
 ```ts
 await k.updateMany("todos", {
   where: { status: "open" },
   data: { status: "done" },
   fields: ["id"],
-  batchSize: 2,
-  onBatchComplete: rows => {
-    console.log(`Closed ${rows.length} todos`)
+  batch: {
+    size: 2,
+    onComplete: rows => {
+      console.log(`Closed ${rows.length} todos`)
+    },
   },
 })
 // logs "Closed 2 todos" twice
 ```
 
-With `onBatchError`, each batch runs in a transaction of its own. A failed batch
-undoes only itself, and the next batch runs. Rethrow to stop:
+`onError` works as a `catch` for each batch. A failed batch undoes only itself,
+and the next one runs:
 
 ```ts
 // Todos 1, 3 and 4 have comments, so the database rejects their delete
 await k.deleteMany("todos", {
   where: { status: "done" },
-  batchSize: 2,
-  onBatchError: (_error, ids) => {
-    console.log(`Kept todos ${ids.join(", ")}`)
+  batch: {
+    size: 2,
+    onError: (_error, ids) => {
+      console.log(`Kept todos ${ids.join(", ")}`)
+    },
   },
 })
 // logs "Kept todos 1, 2", then "Kept todos 3, 4"
 // => 1
 ```
 
-- `createMany` takes the same options. Its `onBatchError` receives the rows of
-  the batch in place of their ids
+- For all or nothing, call the function on the `trx` of a `k.transaction`,
+  without `onError`: a failed batch undoes the whole transaction
+- `createMany` takes a `batch` too. Its `onError` receives the rows of the batch
+  in place of their ids
+- k waits for each callback. An error that one throws stops the write, and the
+  call throws it
 - A batched update or delete reads the ids of the rows that match first, then
   writes the rows of each batch that still match the `where`
 - A batched update or delete needs a primary key of one column

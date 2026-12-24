@@ -265,9 +265,12 @@ await k.updateMany("todos", {
   where: { status: "open" },
   data: { status: "done" },
   fields: ["id"],
-  batchSize: 500, // every batch in one transaction
-  onBatchError: (error, ids) => log(error, ids), // each batch in its own. Rethrow to stop
+  batch: {
+    size: 500, // the most rows per statement
+    onError: (error, ids) => log(error, ids), // skips a failed batch. Without it, the call throws
+  },
 })
+// On k, each batch is saved as it runs. For all or nothing, call it on the trx of a k.transaction
 ```
 
 **Handle errors**:

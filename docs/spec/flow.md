@@ -52,7 +52,7 @@ await k.createMany("comments", {
     { todo_id: 1, author_id: 1, body: "Done" },
   ],
   fields: ["id"],
-  batchSize: 100,
+  batch: { size: 100 },
 })
 // => [{ id: 1 }, { id: 2 }]
 

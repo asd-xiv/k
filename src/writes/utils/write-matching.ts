@@ -12,7 +12,7 @@ import { queryRows } from "#self/utils/query-rows.ts"
 
 /**
  * Run a write on the query of the rows that match a `where`: once, or, with a
- * `batchSize`, once per batch of their ids, in id order. Each batch's query
+ * `batch`, once per batch of their ids, in id order. Each batch's query
  * runs on the batch's transaction, and keeps only the rows that still match.
  * k puts the call in the `queryContext.k` of the query that reads the ids, and
  * of each batch's query
@@ -26,10 +26,11 @@ const writeMatching = async <I, R>(
     fn,
     label,
     where,
-    ...batchOptions
+    batch,
   }: Pick<KQueryContext, "fn" | "label"> & {
     where: object
-  } & BatchOptions<I, R>,
+    batch?: BatchOptions<I, R>
+  },
   write: (query: Knex.QueryBuilder) => Promise<R>
 ): Promise<R[]> => {
   if (Object.keys(where).length === 0) {
@@ -52,7 +53,7 @@ const writeMatching = async <I, R>(
     return ids === undefined ? query : query.whereIn(idColumn, ids)
   }
 
-  if (batchOptions.batchSize === undefined) {
+  if (batch === undefined) {
     return [await write(match(context.db))]
   }
 
@@ -64,8 +65,8 @@ const writeMatching = async <I, R>(
   // knex takes, which TypeScript cannot follow
   const ids = rows.map(row => row[primaryKey]) as (I & Knex.Value)[]
 
-  return runBatches(context.db, ids, { fn, ...batchOptions }, (db, batch) =>
-    write(match(db, batch))
+  return runBatches(context.db, ids, { fn, batch }, (db, batchIds) =>
+    write(match(db, batchIds))
   )
 }
 

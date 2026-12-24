@@ -15,7 +15,7 @@ before(async () => {
 after(() => k.db.destroy())
 
 describe("writes/create-many/create-many :: createMany :: valid", () => {
-  test("given [data and a batchSize] should [insert the rows, and return the rows of every batch, flat]", async () => {
+  test("given [data and a batch] should [insert the rows, and return the rows of every batch, flat]", async () => {
     const tags = [
       { slug: "a", name: "A" },
       { slug: "b", name: "B" },
@@ -26,13 +26,13 @@ describe("writes/create-many/create-many :: createMany :: valid", () => {
       await k.createMany("tags", {
         data: tags,
         fields: ["slug", "name"],
-        batchSize: 2,
+        batch: { size: 2 },
       }),
       tags
     )
   })
 
-  test("given [a label and a batchSize] should [name the call and the label on the query of each batch]", async () => {
+  test("given [a label and a batch] should [name the call and the label on the query of each batch]", async () => {
     deepStrictEqual(
       await findQueryContexts(k.db, () =>
         k.createMany("tags", {
@@ -42,7 +42,7 @@ describe("writes/create-many/create-many :: createMany :: valid", () => {
             { slug: "e", name: "E" },
           ],
           fields: ["slug"],
-          batchSize: 1,
+          batch: { size: 1 },
         })
       ),
       [
@@ -54,22 +54,21 @@ describe("writes/create-many/create-many :: createMany :: valid", () => {
 })
 
 describe("writes/create-many/create-many :: createMany :: invalid", () => {
-  test("given [empty fields and a batchSize] should [throw a KValidationError before the first batch, and insert no row]", async t => {
-    const onBatchError = t.mock.fn()
+  test("given [empty fields and a batch] should [throw a KValidationError before the first batch, and insert no row]", async t => {
+    const onError = t.mock.fn()
 
     await rejects(
       k.createMany("tags", {
         data: [{ slug: "f", name: "F" }],
         // @ts-expect-error Fields from outside the types
         fields: [],
-        batchSize: 1,
-        onBatchError,
+        batch: { size: 1, onError },
       }),
       KValidationError
     )
     deepStrictEqual(
       [
-        onBatchError.mock.callCount(),
+        onError.mock.callCount(),
         await k.count("tags", { where: { slug: "f" } }),
       ],
       [0, 0]

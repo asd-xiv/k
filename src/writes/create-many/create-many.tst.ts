@@ -15,25 +15,27 @@ describe("writes/create-many/create-many :: createMany :: valid", () => {
     ).type.toBe<{ slug: string }[]>()
   })
 
-  test("given [fields and batch options] should [type the rows of each batch by the fields]", () => {
+  test("given [fields and a batch] should [type the rows of each batch by the fields]", () => {
     void k.createMany("tags", {
       data: [{ slug: "bug", name: "Bug" }],
       fields: ["slug"],
-      batchSize: 10,
-      onBatchComplete: rows => {
-        expect(rows).type.toBe<{ slug: string }[]>()
+      batch: {
+        size: 10,
+        onComplete: rows => {
+          expect(rows).type.toBe<{ slug: string }[]>()
+        },
       },
     })
   })
 })
 
 describe("writes/create-many/create-many :: createMany :: invalid", () => {
-  test("given [onBatchError without batchSize] should [fail]", () => {
-    // @ts-expect-error Property 'batchSize' is missing
+  test("given [a batch without a size] should [fail]", () => {
     void k.createMany("tags", {
       data: [{ slug: "bug", name: "Bug" }],
       fields: ["slug"],
-      onBatchError: () => undefined,
+      // @ts-expect-error Property 'size' is missing
+      batch: { onError: () => undefined },
     })
   })
 })

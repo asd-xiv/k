@@ -26,11 +26,11 @@ describe("writes/delete-many/delete-many :: deleteMany :: valid", () => {
     ])
   })
 
-  test("given [a batchSize] should [return the count of every batch, summed]", async () => {
+  test("given [a batch] should [return the count of every batch, summed]", async () => {
     strictEqual(
       await k.deleteMany("comments", {
         where: { id: { not: [1, 5, 6] } },
-        batchSize: 3,
+        batch: { size: 3 },
       }),
       4
     )

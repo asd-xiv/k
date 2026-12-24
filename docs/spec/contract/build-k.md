@@ -106,6 +106,8 @@ const todo = await k.transaction(async trx => {
 })
 ```
 
+- Only `k.transaction` starts a transaction. A write on `k` is saved as soon as
+  its statement runs
 - `callback` receives a `k` bound to the transaction
 - The transaction commits when `callback` resolves, and returns its value
 - It rolls back when `callback` throws, and rethrows the error

@@ -33,12 +33,12 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
     )
   })
 
-  test("given [a batchSize] should [return the rows of every batch, flat]", async () => {
+  test("given [a batch] should [return the rows of every batch, flat]", async () => {
     const rows = await k.updateMany("todos", {
       where: { status: "open" },
       data: { status: "done" },
       fields: ["id"],
-      batchSize: 3,
+      batch: { size: 3 },
     })
 
     deepStrictEqual(toIds(rows), [1, 3, 4, 5])
@@ -97,8 +97,8 @@ describe("writes/update-many/update-many :: updateMany :: invalid", () => {
     deepStrictEqual(await k.count("todos", { where: { status: "done" } }), 1)
   })
 
-  test("given [empty fields and a batchSize] should [throw a KValidationError before the first batch, and update no row]", async t => {
-    const onBatchError = t.mock.fn()
+  test("given [empty fields and a batch] should [throw a KValidationError before the first batch, and update no row]", async t => {
+    const onError = t.mock.fn()
 
     await rejects(
       k.updateMany("todos", {
@@ -106,14 +106,13 @@ describe("writes/update-many/update-many :: updateMany :: invalid", () => {
         data: { status: "done" },
         // @ts-expect-error Fields from outside the types
         fields: [],
-        batchSize: 1,
-        onBatchError,
+        batch: { size: 1, onError },
       }),
       KValidationError
     )
     deepStrictEqual(
       [
-        onBatchError.mock.callCount(),
+        onError.mock.callCount(),
         await k.count("todos", { where: { status: "done" } }),
       ],
       [0, 1]

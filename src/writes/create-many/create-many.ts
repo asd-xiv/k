@@ -20,23 +20,24 @@ const buildCreateMany =
       data,
       fields,
       label,
-      ...batchOptions
+      batch,
     }: {
       data: readonly Insertable<T>[]
       /** The columns of each new row to return, sent as the statement's `RETURNING` */
       fields: Fields<T, F>
-    } & CallOptions &
-      BatchOptions<Insertable<T>, PickFromTable<T, F>[]>
+      /** Write in batches of `size` rows. Without it, one statement writes them all */
+      batch?: BatchOptions<Insertable<T>, PickFromTable<T, F>[]>
+    } & CallOptions
   ): Promise<PickFromTable<T, F>[]> => {
     const columns = getFields(fields, { fn: "createMany", name: table })
     const results = await runBatches(
       context.db,
       data,
-      { fn: "createMany", ...batchOptions },
-      async (db, batch) =>
+      { fn: "createMany", batch },
+      async (db, rows) =>
         // The database returns the rows knex's `Tables` declares, which
         // TypeScript cannot follow
-        (await insertRows({ ...context, db }, table, batch, {
+        (await insertRows({ ...context, db }, table, rows, {
           fn: "createMany",
           label,
           fields: columns,

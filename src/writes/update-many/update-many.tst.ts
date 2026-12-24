@@ -16,26 +16,30 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
     ).type.toBe<{ name: string }[]>()
   })
 
-  test("given [batch options] should [type the failed keys by the primary key]", () => {
+  test("given [a batch] should [type the failed keys by the primary key]", () => {
     void k.updateMany("tags", {
       where: { name: "Bug" },
       data: { name: "Bugs" },
       fields: ["name"],
-      batchSize: 10,
-      onBatchError: (_error, keys) => {
-        expect(keys).type.toBe<string[]>()
+      batch: {
+        size: 10,
+        onError: (_error, keys) => {
+          expect(keys).type.toBe<string[]>()
+        },
       },
     })
   })
 
-  test("given [fields and batch options] should [type the rows of each batch by the fields]", () => {
+  test("given [fields and a batch] should [type the rows of each batch by the fields]", () => {
     void k.updateMany("tags", {
       where: { name: "Bug" },
       data: { name: "Bugs" },
       fields: ["name"],
-      batchSize: 10,
-      onBatchComplete: rows => {
-        expect(rows).type.toBe<{ name: string }[]>()
+      batch: {
+        size: 10,
+        onComplete: rows => {
+          expect(rows).type.toBe<{ name: string }[]>()
+        },
       },
     })
   })

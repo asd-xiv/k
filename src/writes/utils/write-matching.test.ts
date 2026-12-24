@@ -18,6 +18,7 @@ beforeEach(async () => {
 afterEach(() => context.db.destroy())
 
 const WHERE = { todo_id: [1, 4] }
+const BATCH = { size: 4 }
 
 const findIds = async (query: Knex.QueryBuilder) => {
   const rows = await queryRows(
@@ -29,7 +30,7 @@ const findIds = async (query: Knex.QueryBuilder) => {
 }
 
 describe("writes/utils/write-matching :: writeMatching :: valid", () => {
-  test("given [no batchSize] should [run the write once, on the query of every row that matches]", async () => {
+  test("given [no batch] should [run the write once, on the query of every row that matches]", async () => {
     deepStrictEqual(
       await writeMatching(
         context,
@@ -41,12 +42,12 @@ describe("writes/utils/write-matching :: writeMatching :: valid", () => {
     )
   })
 
-  test("given [a batchSize] should [run the write on the query of each batch, in id order]", async () => {
+  test("given [a batch] should [run the write on the query of each batch, in id order]", async () => {
     deepStrictEqual(
       await writeMatching(
         context,
         "comments",
-        { fn: "updateMany", where: WHERE, batchSize: 4 },
+        { fn: "updateMany", where: WHERE, batch: BATCH },
         findIds
       ),
       [
@@ -61,7 +62,7 @@ describe("writes/utils/write-matching :: writeMatching :: valid", () => {
       await writeMatching(
         context,
         "comments",
-        { fn: "updateMany", where: WHERE, batchSize: 4 },
+        { fn: "updateMany", where: WHERE, batch: BATCH },
         async query => {
           // Move comment 6 to todo 3, out of the where, on the batch's own
           // transaction
@@ -78,33 +79,32 @@ describe("writes/utils/write-matching :: writeMatching :: valid", () => {
     )
   })
 
-  test("given [a failed batch, with onBatchError] should [undo the write of that batch only]", async () => {
+  test("given [a failed batch, with onError] should [pass it the ids of that batch, and run the next one]", async () => {
+    const failed: unknown[] = []
     let calls = 0
 
-    await writeMatching(
-      context,
-      "comments",
-      {
-        fn: "updateMany",
-        where: WHERE,
-        batchSize: 4,
-        onBatchError: () => undefined,
-      },
-      async query => {
-        calls += 1
-        await query.clone().update({ body: "Edited" })
-
-        if (calls === 1) throw new Error("The first batch fails")
-      }
-    )
-
     deepStrictEqual(
-      await context.db("comments").where("body", "Edited").pluck("id"),
-      [6, 7]
+      await writeMatching(
+        context,
+        "comments",
+        {
+          fn: "updateMany",
+          where: WHERE,
+          batch: { size: 4, onError: (_error, ids) => failed.push(ids) },
+        },
+        query => {
+          calls += 1
+          if (calls === 1) throw new Error("The first batch fails")
+
+          return findIds(query)
+        }
+      ),
+      [[6, 7]]
     )
+    deepStrictEqual(failed, [[1, 2, 3, 5]])
   })
 
-  test("given [a label and a batchSize] should [put the call in the query of the ids, and in the query of each batch]", async () => {
+  test("given [a label and a batch] should [put the call in the query of the ids, and in the query of each batch]", async () => {
     const call = {
       fn: "updateMany",
       table: "comments",
@@ -120,7 +120,7 @@ describe("writes/utils/write-matching :: writeMatching :: valid", () => {
             fn: "updateMany",
             label: "comments/close",
             where: WHERE,
-            batchSize: 4,
+            batch: BATCH,
           },
           findIds
         )

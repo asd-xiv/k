@@ -5,85 +5,75 @@ import { KValidationError } from "#self/k-error.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
 
 /**
- * Write in batches of `batchSize` items, one statement each. Without
- * `batchSize`, one statement writes them all
+ * Write in batches of `size` items, one statement each. On `k`, each batch is
+ * saved as it runs. On the `trx` of a `k.transaction`, all are saved with the
+ * transaction. An error that a callback throws stops the write, and the call
+ * throws it
  */
-type BatchOptions<I, R> =
-  | {
-      batchSize?: undefined
-      onBatchComplete?: never
-      onBatchError?: never
-    }
-  | {
-      /** The most items each statement writes */
-      batchSize: number
+type BatchOptions<I, R> = {
+  /** The most items each statement writes */
+  size: number
 
-      /** Called after each batch, with what it wrote */
-      onBatchComplete?: (result: R) => void
+  /** Called after each batch, with what it wrote */
+  onComplete?: (result: R) => unknown
 
-      /**
-       * Called when a batch fails. With it, each batch runs in a transaction
-       * of its own, a savepoint inside the caller's, so a failed batch
-       * undoes only itself and the next one runs. Rethrow to stop. Without
-       * it, all batches run in one transaction: a failure undoes them all
-       */
-      onBatchError?: (error: unknown, batch: I[]) => void
-    }
+  /**
+   * Called when a batch fails, after the database undoes it. The next batch
+   * then runs. Throw to stop. Without it, the call throws the batch's error
+   */
+  onError?: (error: unknown, items: I[]) => unknown
+}
 
 /**
- * Run a write on items in batches, all in one transaction, or each in its own
- * when `onBatchError` handles a failure
+ * Run a write on items: once, or, with a `batch`, once per batch of them. It
+ * starts no transaction, only a savepoint per batch when it runs inside one
+ * and `onError` handles a failure
  *
- * @throws {KValidationError} On a `batchSize` that is not a positive integer
+ * @throws {KValidationError} On a `size` that is not a positive integer
  */
 const runBatches = async <I, R>(
   db: Knex,
   items: readonly I[],
-  {
-    fn,
-    batchSize,
-    onBatchComplete,
-    onBatchError,
-  }: BatchOptions<I, R> & { fn: string },
-  write: (db: Knex, batch: I[]) => Promise<R>
+  { fn, batch }: { fn: string; batch?: BatchOptions<I, R> },
+  write: (db: Knex, items: I[]) => Promise<R>
 ): Promise<R[]> => {
-  if (
-    batchSize !== undefined &&
-    (!Number.isInteger(batchSize) || batchSize < 1)
-  ) {
+  if (batch === undefined) {
+    return items.length === 0 ? [] : [await write(db, [...items])]
+  }
+
+  const { size, onComplete, onError } = batch
+
+  if (!Number.isInteger(size) || size < 1) {
     throw new KValidationError(
-      `@asd14/k/${fn}: the batchSize must be a positive integer, got ${typeof batchSize === "number" ? String(batchSize) : formatShape(batchSize)}`
+      `@asd14/k/${fn}: 'batch.size' must be a positive integer, got ${typeof size === "number" ? String(size) : formatShape(size)}`
     )
   }
 
-  if (items.length === 0) return []
-
-  const batches = splitInGroupsOf(batchSize ?? items.length, [...items])
+  // Postgres refuses every query after a failed one, until the transaction or
+  // a savepoint in it rolls back
+  const shouldUseSavepoint = onError !== undefined && db.isTransaction === true
   const results: R[] = []
-  const complete = (result: R) => {
-    results.push(result)
-    onBatchComplete?.(result)
-  }
 
-  if (onBatchError !== undefined) {
-    for (const batch of batches) {
-      try {
-        complete(await db.transaction(trx => write(trx, batch)))
-      } catch (error) {
-        onBatchError(error, batch)
-      }
+  for (const batchItems of splitInGroupsOf(size, [...items])) {
+    let result: R
+
+    try {
+      result = await (shouldUseSavepoint
+        ? db.transaction(savepoint => write(savepoint, batchItems))
+        : write(db, batchItems))
+    } catch (error) {
+      if (onError === undefined) throw error
+      await onError(error, batchItems)
+      continue
     }
 
-    return results
+    // Outside the try, or an error of `onComplete` would report a batch that
+    // the database saved as failed
+    results.push(result)
+    await onComplete?.(result)
   }
 
-  const writeAll = async (trx: Knex) => {
-    for (const batch of batches) complete(await write(trx, batch))
-
-    return results
-  }
-
-  return batches.length === 1 ? writeAll(db) : db.transaction(writeAll)
+  return results
 }
 
 export { runBatches }

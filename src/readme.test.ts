@@ -458,9 +458,11 @@ describe("README :: How to :: valid", () => {
       where: { status: "open" },
       data: { status: "done" },
       fields: ["id"],
-      batchSize: 2,
-      onBatchComplete: rows => {
-        console.log(`Closed ${rows.length} todos`)
+      batch: {
+        size: 2,
+        onComplete: rows => {
+          console.log(`Closed ${rows.length} todos`)
+        },
       },
     })
 
@@ -468,9 +470,11 @@ describe("README :: How to :: valid", () => {
     strictEqual(
       await k.deleteMany("todos", {
         where: { status: "done" },
-        batchSize: 2,
-        onBatchError: (_error, ids) => {
-          console.log(`Kept todos ${ids.join(", ")}`)
+        batch: {
+          size: 2,
+          onError: (_error, ids) => {
+            console.log(`Kept todos ${ids.join(", ")}`)
+          },
         },
       }),
       1

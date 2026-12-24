@@ -25,20 +25,24 @@ const buildUpdateMany =
       data,
       fields,
       label,
-      ...batchOptions
+      batch,
     }: {
       where: Where<M, T>
       data: Updateable<T>
       /** The columns of each updated row to return, sent as the statement's `RETURNING` */
       fields: Fields<T, F>
-    } & CallOptions &
-      BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], PickFromTable<T, F>[]>
+      /** Write in batches of `size` rows. Without it, one statement writes them all */
+      batch?: BatchOptions<
+        Selectable<T>[PrimaryKeyOf<M, T>],
+        PickFromTable<T, F>[]
+      >
+    } & CallOptions
   ): Promise<PickFromTable<T, F>[]> => {
     const columns = getFields(fields, { fn: "updateMany", name: table })
     const results = await writeMatching(
       context,
       table,
-      { fn: "updateMany", label, where, ...batchOptions },
+      { fn: "updateMany", label, where, batch },
       async query =>
         // The database returns the rows knex's `Tables` declares, which
         // TypeScript cannot follow

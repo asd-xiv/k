@@ -17,14 +17,17 @@ const buildDeleteMany =
     {
       where,
       label,
-      ...batchOptions
-    }: { where: Where<M, T> } & CallOptions &
-      BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], number>
+      batch,
+    }: {
+      where: Where<M, T>
+      /** Delete in batches of `size` rows. Without it, one statement deletes them all */
+      batch?: BatchOptions<Selectable<T>[PrimaryKeyOf<M, T>], number>
+    } & CallOptions
   ): Promise<number> => {
     const counts = await writeMatching(
       context,
       table,
-      { fn: "deleteMany", label, where, ...batchOptions },
+      { fn: "deleteMany", label, where, batch },
       async query => {
         const count: unknown = await query.delete()
 
