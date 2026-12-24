@@ -113,6 +113,8 @@ const todo = await k.transaction(async trx => {
 - It rolls back when `callback` throws, and rethrows the error
 - A `trx.transaction` inside the callback runs in a savepoint: a throw undoes
   only its own writes
+- On Postgres, when `callback` catches a failed query and resolves, k throws a
+  `KError`, with the query's error as its `cause`
 
 ## Throws
 

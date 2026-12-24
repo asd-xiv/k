@@ -62,6 +62,25 @@ describe("build-k :: transaction :: valid", () => {
     deepStrictEqual(await findTagSlugs(), ["bug", "idea", "question", "todo"])
   })
 
+  test("given [a query that fails in a transaction inside one, caught] should [keep the other writes]", async () => {
+    await k.transaction(async trx => {
+      await trx.create("tags", {
+        data: { slug: "todo", name: "Todo" },
+        fields: ["slug"],
+      })
+      await rejects(
+        trx.transaction(nested =>
+          nested.create("tags", {
+            data: { slug: "bug", name: "Bug" },
+            fields: ["slug"],
+          })
+        )
+      )
+    })
+
+    deepStrictEqual(await findTagSlugs(), ["bug", "idea", "question", "todo"])
+  })
+
   test("given [a callback] should [bind its k's db to the transaction]", async () => {
     await rejects(
       k.transaction(async trx => {

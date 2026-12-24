@@ -600,6 +600,11 @@ const todo = await k.transaction(async trx => {
   own writes
 - `trx.db` is the knex transaction, for a query k does not write
 
+> [!WARNING]\
+> Inside the callback, write on `trx`, never on `k`. On Postgres, a write on `k`
+> stays saved when the transaction rolls back. On SQLite, it waits for a second
+> connection until it times out
+
 ### Colocate each model with its feature
 
 Keep the `Tables` entry and the model of each table in the folder of the feature

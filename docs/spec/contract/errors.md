@@ -2,11 +2,11 @@
 
 ## Contract
 
-| Error              | Thrown when                                                         |
-| :----------------- | :------------------------------------------------------------------ |
-| `KNotFoundError`   | `getOne`, `updateOne` or `deleteOne` finds no row                   |
-| `KValidationError` | an option or a Model is wrong                                       |
-| `KError`           | the database returns what k cannot read, eg. no row after an insert |
+| Error              | Thrown when                                                                                         |
+| :----------------- | :-------------------------------------------------------------------------------------------------- |
+| `KNotFoundError`   | `getOne`, `updateOne` or `deleteOne` finds no row                                                   |
+| `KValidationError` | an option or a Model is wrong                                                                       |
+| `KError`           | the database returns what k cannot read, eg. no row after an insert, or cannot commit a transaction |
 
 - `KError` is the parent of the other two: catch it to handle any error k throws
 

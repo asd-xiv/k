@@ -261,6 +261,7 @@ await k.deleteOne("todos", { where: { id: 2 } }) // both throw a KNotFoundError 
 await k.deleteMany("comments", { where: { author: { name: "Linus" } } }) // => the count
 await k.transaction(async trx => trx.create("todos", { data, fields: ["id"] }))
 // trx is k, bound to the transaction. It commits when the callback resolves, and rolls back when it throws
+// Write on trx, never on k: a write on k stays outside the transaction
 await k.updateMany("todos", {
   where: { status: "open" },
   data: { status: "done" },

@@ -20,6 +20,7 @@ import type {
   IncludeFn,
 } from "./reads/index.ts"
 import type { Models } from "./types.ts"
+import { guardCommit } from "./utils/guard-commit.ts"
 import {
   buildCreateMany,
   buildCreate,
@@ -84,6 +85,10 @@ type KInstance<M extends Models> = {
    * Run a callback in a transaction, with a `k` bound to it. The transaction
    * commits when the callback resolves, and rolls back when it throws. A
    * `k.transaction` inside one runs in a savepoint
+   *
+   * @throws {KError} On Postgres, when the callback catches the error of a
+   *   query and resolves. Run a query that can fail in a `k.transaction` inside
+   *   this one
    */
   // With `C extends …`, TypeScript types the callback's `k` once. With
   // `<V>(callback: (k: KInstance<M>) => Promise<V>)`, it builds the type of
@@ -169,9 +174,19 @@ const buildK = <const M extends Models = readonly []>({
     transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
       callback: C
     ) =>
-      context.db.transaction(trx =>
-        callback(buildK<M>({ models, db: trx }))
-      ) as ReturnType<C>,
+      context.db.transaction(async trx => {
+        let queryError: unknown
+
+        trx.on("query-error", (error: unknown) => {
+          queryError ??= error
+        })
+
+        const value = await callback(buildK<M>({ models, db: trx }))
+
+        if (queryError !== undefined) await guardCommit(trx, queryError)
+
+        return value
+      }) as ReturnType<C>,
   }
 }
 
