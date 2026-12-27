@@ -1,4 +1,4 @@
-import { read } from "@asd14/m"
+import { read } from "@asd14/m/object"
 import type { Simplify } from "@asd14/m/types"
 
 import type { CheckInclude, Include, IncludedOf, LinkKeysOf } from "../types.ts"

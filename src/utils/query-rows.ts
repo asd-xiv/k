@@ -1,4 +1,5 @@
-import { isArray, isPlainObject, type } from "@asd14/m"
+import { type } from "@asd14/m/any-value"
+import { isArray, isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
 import { KError } from "#self/k-error.ts"

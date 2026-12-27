@@ -1,4 +1,5 @@
-import { isPlainObject, type } from "@asd14/m"
+import { type } from "@asd14/m/any-value"
+import { isPlainObject } from "@asd14/m/type-guard"
 
 /**
  * Format a value for an error message as its shape: an object as its keys and

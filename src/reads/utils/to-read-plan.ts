@@ -1,4 +1,5 @@
-import { isPlainObject, unite } from "@asd14/m"
+import { unite } from "@asd14/m/array"
+import { isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
 import { getPage } from "./get-page.ts"

@@ -1,4 +1,4 @@
-import { isPlainObject } from "@asd14/m"
+import { isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
 import { formatShape } from "./format-shape.ts"

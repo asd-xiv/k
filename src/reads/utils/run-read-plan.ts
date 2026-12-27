@@ -1,4 +1,5 @@
-import { distinct, isSomething } from "@asd14/m"
+import { distinct } from "@asd14/m/array"
+import { isSomething } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
 import { LINK } from "./to-read-plan.ts"

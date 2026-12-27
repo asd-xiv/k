@@ -1,4 +1,4 @@
-import { splitInGroupsOf } from "@asd14/m"
+import { splitInGroupsOf } from "@asd14/m/array"
 import type { Knex } from "knex"
 
 import { KValidationError } from "#self/k-error.ts"

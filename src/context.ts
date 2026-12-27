@@ -1,4 +1,4 @@
-import { isFunction, isPlainObject } from "@asd14/m"
+import { isFunction, isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
 import type { KDialect } from "./dialects/index.ts"
