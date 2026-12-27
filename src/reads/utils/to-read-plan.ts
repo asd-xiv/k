@@ -1,4 +1,5 @@
 import { unite } from "@asd14/m/array"
+import { read } from "@asd14/m/object"
 import { isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
@@ -15,7 +16,9 @@ import { labelQuery } from "#self/utils/label-query.ts"
 import type { KQueryContext } from "#self/utils/label-query.ts"
 
 /** The column that holds the parent key of each related row */
-const LINK = "k_link"
+// One word, so a knex config that renames the columns to camelCase does not
+// rename it
+const LINK = "klink"
 
 /** The options of a read, as k handles them at runtime */
 type ReadOptions = Readonly<{
@@ -51,7 +54,7 @@ type IncludePlan = ReadLevel &
     sourceKey: string
     /**
      * Build the query of the rows related to the values, the `sourceKey` of the
-     * parent rows. Each row holds the value it relates to in `k_link`
+     * parent rows. Each row holds the value it relates to in `klink`
      */
     toQuery: (values: readonly Knex.Value[]) => Knex.QueryBuilder
   }>
@@ -60,8 +63,9 @@ type IncludePlan = ReadLevel &
  * Get the options of a read, of a table or of an include, eg. `todos` or
  * `todos.comments`
  *
- * @throws {KValidationError} On options that are not an object, or on fields
- *   other than an array of at least one column name
+ * @throws {KValidationError} On options, a `where`, an `orderBy` or an `include`
+ *   that is not an object, or on fields other than an array of at least one
+ *   column name
  */
 const getReadOptions = (
   options: unknown,
@@ -71,6 +75,18 @@ const getReadOptions = (
     throw new KValidationError(
       `@asd14/k/${fn}: the options of '${name}' must be an object, got ${formatShape(options)}`
     )
+  }
+
+  // An option without keys, eg. a function, would filter, sort or include by
+  // nothing
+  for (const key of ["where", "orderBy", "include"]) {
+    const option = options[key]
+
+    if (option !== undefined && !isPlainObject(option)) {
+      throw new KValidationError(
+        `@asd14/k/${fn}: the ${key} of '${name}' must be an object, got ${formatShape(option)}`
+      )
+    }
   }
 
   return { ...options, fields: getFields(options["fields"], { fn, name }) }
@@ -88,7 +104,7 @@ const getRelation = (
   { fn }: { fn: string }
 ): RuntimeRelation => {
   const { relations } = readModel(context, table)
-  const relation = relations[alias]
+  const relation = read(alias, relations)
 
   if (relation === undefined) {
     const names = Object.keys(relations)
@@ -123,7 +139,9 @@ const toBaseQuery = (
   const query = context.db(table)
   const sorts = toSorts(table, orderBy, { fn, name })
 
-  if (where) applyWhere(context, query, table, where, { fn, name })
+  if (where !== undefined) {
+    applyWhere(context, query, table, where, { fn, name })
+  }
 
   query.select(unite(fields, linkKeys).map(column => `${table}.${column}`))
 

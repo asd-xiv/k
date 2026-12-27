@@ -57,6 +57,8 @@ Filter by a Relation's name. The filters nest to any depth:
 
 | Given                                                          | Throws             |
 | :------------------------------------------------------------- | :----------------- |
+| a `where` that is not an object                                | `KValidationError` |
+| a column set to `{}`                                           | `KValidationError` |
 | a key set to `undefined`                                       | `KValidationError` |
 | an operator other than `gt`, `gte`, `lt`, `lte`, `not`         | `KValidationError` |
 | an object inside `not`, or inside an array                     | `KValidationError` |

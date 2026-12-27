@@ -194,14 +194,14 @@ of the read by hand:
 const todos = await db("todos")
   .select("todos.id", "todos.title")
   .whereExists(
-    db("comments as k_comments")
+    db("comments as k_1_comments")
       .select(db.raw("1"))
-      .whereRaw("?? = ??", ["k_comments.todo_id", "todos.id"])
+      .whereRaw("?? = ??", ["k_1_comments.todo_id", "todos.id"])
       .whereExists(
-        db("users as k_comments_author")
+        db("users as k_2_author")
           .select(db.raw("1"))
-          .whereRaw("?? = ??", ["k_comments_author.id", "k_comments.author_id"])
-          .where("k_comments_author.name", "Linus")
+          .whereRaw("?? = ??", ["k_2_author.id", "k_1_comments.author_id"])
+          .where("k_2_author.name", "Linus")
       )
   )
   .orderBy("todos.created_at", "desc")
@@ -218,13 +218,13 @@ const todos = await db("todos")
 -  inner join "users" on "users"."id" = "comments"."author_id"
 -  where "comments"."todo_id" = "todos"."id" and "users"."name" = 'Linus'
 +  select 1
-+  from "comments" as "k_comments"
-+  where "k_comments"."todo_id" = "todos"."id"
++  from "comments" as "k_1_comments"
++  where "k_1_comments"."todo_id" = "todos"."id"
 +    and exists (
 +      select 1
-+      from "users" as "k_comments_author"
-+      where "k_comments_author"."id" = "k_comments"."author_id"
-+        and "k_comments_author"."name" = 'Linus'
++      from "users" as "k_2_author"
++      where "k_2_author"."id" = "k_1_comments"."author_id"
++        and "k_2_author"."name" = 'Linus'
 +    )
  )
 -order by "created_at" desc
@@ -245,12 +245,12 @@ where: { comments: { some: { replies: { none: {} } } } }
 ```sql
 where exists (
   select 1
-  from "comments" as "k_comments"
-  where "k_comments"."todo_id" = "todos"."id"
+  from "comments" as "k_1_comments"
+  where "k_1_comments"."todo_id" = "todos"."id"
     and not exists (
       select 1
-      from "comments" as "k_comments_replies"
-      where "k_comments_replies"."parent_id" = "k_comments"."id"
+      from "comments" as "k_2_replies"
+      where "k_2_replies"."parent_id" = "k_1_comments"."id"
     )
 )
 ```
@@ -263,7 +263,7 @@ in 2.5 ms.
 // 2. The 3 newest comments of each todo. k adds `author_id`, which the `author`
 // Include needs
 const newest = db("comments")
-  .select("comments.body", "comments.author_id", "comments.todo_id as k_link")
+  .select("comments.body", "comments.author_id", "comments.todo_id as klink")
   .select(
     db.raw("row_number() over (order by ?? desc) as ??", [
       "comments.created_at",
@@ -298,7 +298,7 @@ cross join lateral (
   select
     "comments"."body",
     "comments"."author_id",
-    "comments"."todo_id" as "k_link",
+    "comments"."todo_id" as "klink",
     row_number() over (order by "comments"."created_at" desc) as "k_rank"
   from "comments"
   where "comments"."todo_id" = "k_group"."k_value"
@@ -317,12 +317,12 @@ a window function, because it is usually faster there, see
 ```ts
 // 3. The author of each comment
 const authors = await db("users")
-  .select("users.name", "users.id as k_link")
+  .select("users.name", "users.id as klink")
   .whereIn("users.id", [...new Set(comments.map(({ author_id }) => author_id))])
 ```
 
 ```sql
-select "users"."name", "users"."id" as "k_link"
+select "users"."name", "users"."id" as "klink"
 from "users"
 where "users"."id" in (3, 1, 2)
 ```
@@ -331,9 +331,9 @@ k then nests the rows:
 
 ```text
 for each comment of query 2
-  put it under the todo whose id = comment.k_link
-  set comment.author to the user whose k_link = comment.author_id, or null
-remove k_link, k_rank and author_id from every row
+  put it under the todo whose id = comment.klink
+  set comment.author to the user whose klink = comment.author_id, or null
+remove klink, k_rank and author_id from every row
 ```
 
 ## Why not write these calls by hand

@@ -6,6 +6,7 @@ import { readModel } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
 import { applyWhere } from "#self/utils/apply-where.ts"
+import { getWhere } from "#self/utils/get-where.ts"
 import type { KQueryContext } from "#self/utils/label-query.ts"
 import { labelQuery } from "#self/utils/label-query.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
@@ -17,7 +18,8 @@ import { queryRows } from "#self/utils/query-rows.ts"
  * k puts the call in the `queryContext.k` of the query that reads the ids, and
  * of each batch's query
  *
- * @throws {KValidationError} On an empty `where`, which would match every row
+ * @throws {KValidationError} On a `where` that is not an object, or an empty
+ *   one, which would match every row
  */
 const writeMatching = async <I, R>(
   context: Context,
@@ -28,12 +30,14 @@ const writeMatching = async <I, R>(
     where,
     batch,
   }: Pick<KQueryContext, "fn" | "label"> & {
-    where: object
+    where: unknown
     batch?: BatchOptions<I, R>
   },
   write: (query: Knex.QueryBuilder) => Promise<R>
 ): Promise<R[]> => {
-  if (Object.keys(where).length === 0) {
+  const filter = getWhere(where, { fn, name: table })
+
+  if (Object.keys(filter).length === 0) {
     throw new KValidationError(
       `@asd14/k/${fn}: the where of '${table}' is empty, which would match every row`
     )
@@ -43,7 +47,7 @@ const writeMatching = async <I, R>(
   const idColumn = `${table}.${primaryKey}`
   const match = (db: Knex, ids?: readonly Knex.Value[]) => {
     const query = labelQuery(
-      applyWhere({ ...context, db }, db(table), table, where, {
+      applyWhere({ ...context, db }, db(table), table, filter, {
         fn,
         name: table,
       }),

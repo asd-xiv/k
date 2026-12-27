@@ -70,6 +70,7 @@ await k.include("todos", rows, {
 | no `limit` on `findMany` or a `many` Include                                                                                                         | `KValidationError` |
 | a `limit` or an `offset` the options table above does not accept                                                                                     | `KValidationError` |
 | an `orderBy` direction other than `asc` or `desc`                                                                                                    | `KValidationError` |
+| an `orderBy` or an `include` that is not an object                                                                                                   | `KValidationError` |
 | an `include` key that names no Relation of the table                                                                                                 | `KValidationError` |
 | `include` with a row that lacks a Relation's Link column, or sets it to a value other than a string, number, boolean, bigint, Date, Buffer or `null` | `KValidationError` |
 | `getOne`, and no row matches                                                                                                                         | `KNotFoundError`   |

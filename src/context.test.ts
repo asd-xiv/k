@@ -248,4 +248,13 @@ describe("context :: readModel :: edge", () => {
       }
     )
   })
+
+  test("given [a table with the name of an Object method, without a model] should [return the default model]", () => {
+    const models = toRuntimeModels({ dialect: sqlite3 })
+
+    deepStrictEqual(
+      readModel({ models }, "toString"),
+      readModel({ models }, "users")
+    )
+  })
 })

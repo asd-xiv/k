@@ -1,9 +1,9 @@
 import type { Knex } from "knex"
 
-import { transformRow } from "./transform-row.ts"
 import { readModel } from "#self/context.ts"
 import type { Context, RuntimeRow } from "#self/context.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
+import { transformRow } from "#self/utils/transform-row.ts"
 
 /**
  * Update the rows a query matches, in one statement, through the table's

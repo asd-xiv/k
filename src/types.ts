@@ -183,15 +183,20 @@ type Model<T extends TableName> = {
  */
 type Models = readonly { [T in TableName]: Model<T> }[TableName][]
 
+/** `T` with one or more of its keys set, never `{}` */
+type AtLeastOne<T> = {
+  [K in keyof T]-?: T & Required<Pick<T, K>>
+}[keyof T]
+
 /** Filter a column by comparison, eg. `{ gt: 5 }`, or by negation */
-type Operators<V> = {
+type Operators<V> = AtLeastOne<{
   gt?: NonNullable<V>
   gte?: NonNullable<V>
   lt?: NonNullable<V>
   lte?: NonNullable<V>
   /** `<>`, `NOT IN` on an array, `IS NOT NULL` on `null` */
   not?: V | readonly NonNullable<V>[]
-}
+}>
 
 /** `=` on a value, `IN` on an array, `IS NULL` on `null`, or operators */
 type WhereValue<V> = V | readonly NonNullable<V>[] | Operators<V>

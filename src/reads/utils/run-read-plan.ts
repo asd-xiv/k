@@ -1,12 +1,15 @@
 import { distinct } from "@asd14/m/array"
+import { pick } from "@asd14/m/object"
 import { isSomething } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
+import { formatLinkKey } from "./format-link-key.ts"
 import { LINK } from "./to-read-plan.ts"
 import type { IncludePlan, ReadLevel, ReadPlan } from "./to-read-plan.ts"
 import type { RuntimeRow } from "#self/context.ts"
 import { isValue } from "#self/utils/is-value.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
+import { transformRow } from "#self/utils/transform-row.ts"
 
 /** What an include needs to build its value in a parent row */
 type IncludeShape = Pick<
@@ -48,9 +51,7 @@ const queryIncludes = (
 
       return {
         include,
-        // A key's string form, so an id read as a string, eg. a bigint from
-        // node-postgres, finds the same parent as one read as a number
-        rowsByLink: Map.groupBy(rows, row => String(row[LINK])),
+        rowsByLink: Map.groupBy(rows, row => formatLinkKey(row[LINK])),
         includeReads: await queryIncludes(include.includes, rows, { fn }),
       }
     })
@@ -65,7 +66,7 @@ const queryIncludes = (
  * toRow({ fields: ["title"], readers: {} }, { title: "Ship", id: 1 }, [
  *   {
  *     include: { alias: "comments", sourceKey: "id", isMany: true, fields: ["body"], readers: {} },
- *     rowsByLink: new Map([["1", [{ body: "Hi", k_link: 1 }]]]),
+ *     rowsByLink: new Map([["1", [{ body: "Hi", klink: 1 }]]]),
  *     includeReads: [],
  *   },
  * ])
@@ -76,23 +77,22 @@ const toRow = (
   row: RuntimeRow,
   includeReads: readonly IncludeRead[]
 ): RuntimeRow => {
-  const fieldEntries = fields.map((field): [string, unknown] => {
-    const read = readers[field]
-
-    return [field, read ? read(row[field]) : row[field]]
-  })
   const includeEntries = includeReads.map(
     ({ include, rowsByLink, includeReads: nested }): [string, unknown] => {
       const link = row[include.sourceKey]
       const related =
-        (isSomething(link) ? rowsByLink.get(String(link)) : undefined) ?? []
+        (isSomething(link) ? rowsByLink.get(formatLinkKey(link)) : undefined) ??
+        []
       const rows = related.map(relatedRow => toRow(include, relatedRow, nested))
 
       return [include.alias, include.isMany ? rows : (rows[0] ?? null)]
     }
   )
 
-  return Object.fromEntries([...fieldEntries, ...includeEntries])
+  return {
+    ...transformRow(readers, pick(fields, row)),
+    ...Object.fromEntries(includeEntries),
+  }
 }
 
 /**
@@ -119,7 +119,7 @@ const runIncludePlans = async (
   const includeReads = await queryIncludes(includes, rows, { fn })
 
   return rows.map(row =>
-    toRow({ fields: Object.keys(row), readers: {} }, row, includeReads)
+    toRow({ fields: Object.keys(row), readers: {} }, { ...row }, includeReads)
   )
 }
 

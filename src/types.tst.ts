@@ -1,6 +1,12 @@
 import { describe, expect, test } from "tstyche"
 
-import type { ColumnName, Fields, Model, PickFromTable } from "./types.ts"
+import type {
+  ColumnName,
+  Fields,
+  Model,
+  PickFromTable,
+  Where,
+} from "./types.ts"
 import type { Todo } from "#example/src/todos/todos.model.ts"
 
 describe("types :: Model :: invalid", () => {
@@ -112,6 +118,27 @@ describe("types :: Fields :: invalid", () => {
 
     // @ts-expect-error Argument of type 'string[]' is not assignable
     toFields(names)
+  })
+})
+
+describe("types :: Where :: valid", () => {
+  test("given [one operator, or several] should [accept them]", () => {
+    expect<Where<[], "todos">>().type.toBeAssignableFrom({ id: { gt: 1 } })
+    expect<Where<[], "todos">>().type.toBeAssignableFrom({
+      id: { gte: 1, lt: 5 },
+    })
+  })
+})
+
+describe("types :: Where :: invalid", () => {
+  test("given [an object without an operator] should [fail, since it would match every row]", () => {
+    expect<Where<[], "todos">>().type.not.toBeAssignableFrom({ id: {} })
+  })
+
+  test("given [an only operator that can be undefined] should [fail]", () => {
+    expect<Where<[], "todos">>().type.not.toBeAssignableFrom<{
+      id: { gt: number | undefined }
+    }>()
   })
 })
 

@@ -204,6 +204,19 @@ describe("reads/include/include :: include :: edge", () => {
     )
   })
 
+  test("given [a row that is a class instance] should [attach its relations]", async () => {
+    class Row {
+      id = 3
+    }
+
+    deepStrictEqual(
+      await k.include("todos", [new Row()], {
+        comments: { fields: ["body"], limit: 10 },
+      }),
+      [{ id: 3, comments: [{ body: "Say hi" }] }]
+    )
+  })
+
   test("given [no rows] should [return an empty array]", async () => {
     deepStrictEqual(
       await k.include("todos", [], {
@@ -215,6 +228,14 @@ describe("reads/include/include :: include :: edge", () => {
 })
 
 describe("reads/include/include :: include :: invalid", () => {
+  test("given [an include other than an object] should [throw a KValidationError naming the type it got]", async () => {
+    await rejects(k.include("todos", [{ id: 1, owner_id: 1 }], null as never), {
+      name: "KValidationError",
+      message:
+        "@asd14/k/include: the include of 'todos' must be an object, got Null",
+    })
+  })
+
   test("given [rows without the column a relation links by] should [throw a KValidationError naming the column and the row]", async () => {
     const todos = await k.db("todos").select("title").where("id", 1)
 

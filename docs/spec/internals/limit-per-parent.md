@@ -58,7 +58,7 @@ from (
 cross join lateral (
   select
     "comments"."body",
-    "comments"."todo_id" as "k_link",
+    "comments"."todo_id" as "klink",
     row_number() over (order by "comments"."created_at" desc) as "k_rank"
   from "comments"
   where "comments"."todo_id" = "k_group"."k_value"
@@ -83,7 +83,7 @@ select *
 from (
   select
     "comments"."body",
-    "comments"."todo_id" as "k_link",
+    "comments"."todo_id" as "klink",
     row_number() over (
       partition by "comments"."todo_id"
       order by "comments"."created_at" desc

@@ -2,7 +2,12 @@ import { deepStrictEqual, rejects } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
-import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
+import {
+  buildKnex,
+  buildTestK,
+  findQueryContexts,
+} from "#self/_test-utils/setup.ts"
+import { buildK } from "#self/build-k.ts"
 import type { KInstance } from "#self/build-k.ts"
 import { KValidationError } from "#self/k-error.ts"
 
@@ -13,6 +18,17 @@ before(async () => {
 })
 
 after(() => k.db.destroy())
+
+const toSnakeCase = (text: string): string =>
+  text.replaceAll(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
+
+const toCamelCaseKeys = (row: object): object =>
+  Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key.replaceAll(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+      value,
+    ])
+  )
 
 describe("reads/find-many/find-many :: findMany :: valid", () => {
   test("given [fields and a limit of Infinity] should [read every row, with only those fields]", async () => {
@@ -84,6 +100,65 @@ describe("reads/find-many/find-many :: findMany :: edge", () => {
       }),
       [{ id: 4, owner_id: 2, owner: { name: "Grace" } }]
     )
+  })
+
+  test("given [a knex config that renames the columns to camelCase] should [read the renamed columns, and find the related rows]", async () => {
+    const db = buildKnex({
+      wrapIdentifier: (value, wrap) => wrap(toSnakeCase(value)),
+      postProcessResponse: (result: unknown) =>
+        Array.isArray(result) ? result.map(toCamelCaseKeys) : result,
+    })
+    const camelK = buildK({
+      db,
+      // Tables does not declare k_notes
+      models: [
+        {
+          table: "k_notes",
+          relations: {
+            parent: { one: "k_notes", on: ["parentId", "id"] },
+            replies: { many: "k_notes", on: ["id", "parentId"] },
+          },
+        },
+      ] as never,
+    })
+
+    try {
+      await db.schema.createTable("k_notes", table => {
+        table.integer("id")
+        table.integer("parentId")
+        table.string("body")
+      })
+      await db("k_notes").insert([
+        { id: 1, parentId: null, body: "Which bug?" },
+        { id: 2, parentId: 1, body: "The login one" },
+        { id: 3, parentId: 2, body: "Fixed it" },
+      ])
+
+      deepStrictEqual(
+        await camelK.findMany(
+          "k_notes" as never,
+          {
+            fields: ["parentId"],
+            where: { id: 2 },
+            limit: 1,
+            include: {
+              parent: { fields: ["body"] },
+              replies: { fields: ["body"], limit: 10 },
+            },
+          } as never
+        ),
+        [
+          {
+            parentId: 1,
+            parent: { body: "Which bug?" },
+            replies: [{ body: "Fixed it" }],
+          },
+        ]
+      )
+    } finally {
+      await db.schema.dropTableIfExists("k_notes")
+      await db.destroy()
+    }
   })
 })
 

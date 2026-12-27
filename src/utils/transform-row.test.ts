@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 
 import { transformRow } from "./transform-row.ts"
 
-describe("writes/utils/transform-row :: transformRow :: valid", () => {
+describe("utils/transform-row :: transformRow :: valid", () => {
   test("given [a function for a column] should [run it on that column only]", () => {
     deepStrictEqual(
       transformRow(
@@ -15,7 +15,7 @@ describe("writes/utils/transform-row :: transformRow :: valid", () => {
   })
 })
 
-describe("writes/utils/transform-row :: transformRow :: edge", () => {
+describe("utils/transform-row :: transformRow :: edge", () => {
   test("given [a function for a column the row lacks] should [leave the row without it]", () => {
     deepStrictEqual(transformRow({ meta: String }, { id: 1 }), { id: 1 })
   })

@@ -1,4 +1,5 @@
 import { read } from "@asd14/m/object"
+import { isPlainObject } from "@asd14/m/type-guard"
 import type { Simplify } from "@asd14/m/types"
 
 import type { CheckInclude, Include, IncludedOf, LinkKeysOf } from "../types.ts"
@@ -22,6 +23,12 @@ const buildInclude =
     include: I & CheckInclude<M, T, I>,
     { label }: CallOptions = {}
   ): Promise<Simplify<R & IncludedOf<M, T, { include: I }>>[]> => {
+    if (!isPlainObject(include)) {
+      throw new KValidationError(
+        `@asd14/k/include: the include of '${String(table)}' must be an object, got ${formatShape(include)}`
+      )
+    }
+
     const includes = toIncludePlans(context, table, include, {
       fn: "include",
       table,

@@ -1,6 +1,7 @@
 import type { Context } from "#self/context.ts"
 import type { CallOptions, Models, TableName, Where } from "#self/types.ts"
 import { applyWhere } from "#self/utils/apply-where.ts"
+import { getWhere } from "#self/utils/get-where.ts"
 import { labelQuery } from "#self/utils/label-query.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
@@ -10,10 +11,13 @@ const buildCount =
     table: T,
     { where, label }: { where?: Where<M, T> } & CallOptions = {}
   ): Promise<number> => {
-    const query = applyWhere(context, context.db(table), table, where ?? {}, {
-      fn: "count",
-      name: table,
-    })
+    const place = { fn: "count", name: table }
+    const query = context.db(table)
+
+    if (where !== undefined) {
+      applyWhere(context, query, table, getWhere(where, place), place)
+    }
+
     const [row] = await queryRows(
       labelQuery(query.count({ count: "*" }), { fn: "count", table, label }),
       { fn: "count" }

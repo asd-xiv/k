@@ -1,8 +1,11 @@
+import { isFunction } from "@asd14/m/type-guard"
+import knex from "knex"
 import type { Knex } from "knex"
 
 import { toRuntimeModels } from "./context.ts"
 import type { Context, KnexInstance } from "./context.ts"
 import { getDialect } from "./dialects/index.ts"
+import { KValidationError } from "./k-error.ts"
 import {
   buildCount,
   buildExists,
@@ -20,6 +23,7 @@ import type {
   IncludeFn,
 } from "./reads/index.ts"
 import type { Models } from "./types.ts"
+import { formatShape } from "./utils/format-shape.ts"
 import { guardCommit } from "./utils/guard-commit.ts"
 import {
   buildCreateMany,
@@ -107,8 +111,9 @@ type KInstance<M extends Models> = {
  * Written inside the `buildK` call, `knex()` costs the type checker ~27,000
  * type instantiations
  *
- * @throws {KValidationError} On a model k cannot read, eg. a relation without
- *   `on`, and on two models of one table
+ * @throws {KValidationError} On a `db` that is not a knex instance of Postgres
+ *   or SQLite, on a model k cannot read, eg. a relation without `on`, and on two
+ *   models of one table
  *
  * @example
  * import knex from "knex"
@@ -148,7 +153,13 @@ const buildK = <const M extends Models = readonly []>({
    */
   models?: M
 }): KInstance<M> => {
-  const dialect = getDialect(db.client)
+  if (!isFunction(db) || !(db.client instanceof knex.Client)) {
+    throw new KValidationError(
+      `@asd14/k/buildK: db must be a knex instance, got ${formatShape(db)}`
+    )
+  }
+
+  const dialect = getDialect(db.client.dialect)
   const context: Context = {
     db,
     dialect,

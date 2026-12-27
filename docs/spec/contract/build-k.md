@@ -10,6 +10,10 @@
 | `db`     | a knex instance of the `pg` or `better-sqlite3` client                                                                   |
 | `models` | an array of Models, one per table. A table without Relations, Transforms or a primary key other than `id` needs no Model |
 
+- The knex config of `db` can rename columns, eg. `todo_id` to `todoId`, with
+  `wrapIdentifier` and `postProcessResponse`
+  - Use the renamed columns in the Models, eg. `todoId`
+
 | Member of `k`                                                                | Is                                                                     |
 | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
 | `findMany`, `findOne`, `getOne`, `include`, `count`, `exists`                | see [reads.md](reads.md)                                               |

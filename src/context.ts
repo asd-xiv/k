@@ -1,3 +1,4 @@
+import { read } from "@asd14/m/object"
 import { isFunction, isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
@@ -129,16 +130,18 @@ const toColumnFns = (
   const writers: Record<string, ColumnFn> = {}
 
   for (const [column, transform] of Object.entries(columns)) {
-    const { read, write } = isPlainObject(transform) ? transform : {}
+    const { read: reader, write: writer } = isPlainObject(transform)
+      ? transform
+      : {}
 
-    if (!isFunction(read) && !isFunction(write)) {
+    if (!isFunction(reader) && !isFunction(writer)) {
       throw new KValidationError(
         `@asd14/k/buildK: transform of '${table}.${column}' must be { read, write }, with a function in either`
       )
     }
 
-    if (isFunction(read)) readers[column] = skipNullish(read)
-    if (isFunction(write)) writers[column] = skipNullish(write)
+    if (isFunction(reader)) readers[column] = skipNullish(reader)
+    if (isFunction(writer)) writers[column] = skipNullish(writer)
   }
 
   return { readers, writers }
@@ -229,7 +232,7 @@ const toRuntimeModels = ({
 const readModel = (
   { models }: Pick<Context, "models">,
   table: string
-): RuntimeModel => models[table] ?? DEFAULT_MODEL
+): RuntimeModel => read(table, models) ?? DEFAULT_MODEL
 
 export { readModel, toRuntimeModels }
 export type {

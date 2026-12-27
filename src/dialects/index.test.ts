@@ -28,7 +28,9 @@ after(() => db.destroy())
 
 for (const [name, include] of Object.entries(INCLUDES)) {
   const limitFn: ReturnType<KDialect["pickLimitFn"]> = (...params) =>
-    getDialect(db.client).pickLimitFn(include)(...params)
+    getDialect((db.client as Knex.Client).dialect).pickLimitFn(include)(
+      ...params
+    )
 
   const findRanked = async (options: {
     values?: number[]

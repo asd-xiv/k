@@ -128,6 +128,46 @@ describe("reads/utils/to-read-plan :: toReadPlan :: edge", () => {
 // toReadPlan runs no query, so a throw from it comes before the read's first
 // query, whatever rows the tables hold
 describe("reads/utils/to-read-plan :: toReadPlan :: invalid", () => {
+  test("given [an include with the name of an Object method] should [throw a KValidationError naming the relations]", () => {
+    throws(
+      () =>
+        toReadPlan(
+          context,
+          "tags",
+          { fields: ["slug"], limit: 1, include: { constructor: {} } },
+          { fn: "findMany" }
+        ),
+      {
+        name: "KValidationError",
+        message:
+          "@asd14/k/findMany: 'tags' has no relation 'constructor'. It has none",
+      }
+    )
+  })
+
+  test("given [a where, an orderBy or an include other than an object] should [throw a KValidationError naming the option, and the type it got]", () => {
+    for (const key of ["where", "orderBy", "include"]) {
+      for (const [input, shape] of [
+        [null, "Null"],
+        [() => ({}), "Function"],
+      ] as const) {
+        throws(
+          () =>
+            toReadPlan(
+              context,
+              "todos",
+              { fields: ["id"], limit: 1, [key]: input },
+              { fn: "findMany" }
+            ),
+          {
+            name: "KValidationError",
+            message: `@asd14/k/findMany: the ${key} of 'todos' must be an object, got ${shape}`,
+          }
+        )
+      }
+    }
+  })
+
   test("given [include options other than an object] should [throw a KValidationError naming the options of the include, and what they are]", () => {
     throws(
       () =>

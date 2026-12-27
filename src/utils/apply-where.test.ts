@@ -1,9 +1,10 @@
-import { deepStrictEqual, throws } from "node:assert"
+import { deepStrictEqual, ok, throws } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import { applyWhere } from "./apply-where.ts"
 import { queryRows } from "./query-rows.ts"
 import { buildTestContext } from "#self/_test-utils/setup.ts"
+import { toRuntimeModels } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 
 let context: Context
@@ -144,6 +145,65 @@ describe("utils/apply-where :: applyWhere :: valid", () => {
       [2, 6, 7]
     )
   })
+
+  test("given [long relation names at three depths] should [match each depth on its own rows]", async () => {
+    // Postgres cuts a name at 63 bytes, so the aliases of two depths must
+    // differ within them
+    const models = toRuntimeModels({
+      dialect: context.dialect,
+      models: [
+        {
+          table: "comments",
+          relations: {
+            the_comment_this_one_replies_to: {
+              one: "comments",
+              on: ["parent_id", "id"],
+            },
+            the_comments_that_reply_to_this_one: {
+              many: "comments",
+              on: ["id", "parent_id"],
+            },
+          },
+        },
+      ],
+    })
+    const query = context.db("comments").select("comments.id")
+    const where = {
+      the_comments_that_reply_to_this_one: {
+        some: {
+          the_comment_this_one_replies_to: {
+            the_comments_that_reply_to_this_one: { some: { author_id: 3 } },
+          },
+        },
+      },
+    }
+
+    deepStrictEqual(
+      await queryRows(
+        applyWhere({ ...context, models }, query, "comments", where, {
+          ...CALL,
+          name: "comments",
+        }),
+        CALL
+      ),
+      [{ id: 5 }]
+    )
+  })
+})
+
+describe("utils/apply-where :: applyWhere :: edge", () => {
+  test("given [a column with the name of an Object method] should [filter by the column]", () => {
+    const { sql, bindings } = applyWhere(
+      context,
+      context.db("todos"),
+      "todos",
+      { constructor: "Bob" },
+      { ...CALL, name: "todos" }
+    ).toSQL()
+
+    ok(sql.includes("constructor"))
+    deepStrictEqual(bindings, ["Bob"])
+  })
 })
 
 describe("utils/apply-where :: applyWhere :: invalid", () => {
@@ -174,6 +234,14 @@ describe("utils/apply-where :: applyWhere :: invalid", () => {
       name: "KValidationError",
       message:
         /^@asd14\/k\/findMany: an operator of 'todo_id' in the where of 'todos\.comments' must be gt, gte, lt, lte or not, got 'like'$/,
+    })
+  })
+
+  test("given [an object without an operator] should [throw a KValidationError naming the operators, not match every row]", () => {
+    throws(() => applyToComments({}), {
+      name: "KValidationError",
+      message:
+        "@asd14/k/findMany: 'todo_id' in the where of 'todos.comments' must have an operator: gt, gte, lt, lte or not, got {}",
     })
   })
 

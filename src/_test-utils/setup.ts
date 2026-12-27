@@ -52,7 +52,7 @@ const buildTestContext = async ({
 }: { isSeeded?: boolean } = {}): Promise<Context> => {
   const { db } = await buildTestK({ isSeeded })
 
-  const dialect = getDialect(db.client)
+  const dialect = getDialect((db.client as Knex.Client).dialect)
 
   return { db, dialect, models: toRuntimeModels({ dialect, models: MODELS }) }
 }

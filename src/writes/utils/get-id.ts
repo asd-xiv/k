@@ -1,19 +1,20 @@
 import { KValidationError } from "#self/k-error.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
+import { getWhere } from "#self/utils/get-where.ts"
 
 /**
  * Read the id from a `where` that names only the primary key, as `updateOne`
  * and `deleteOne` take
  *
- * @throws {KValidationError} On a `where` that names another column, or an id
- *   that is not a string or a number
+ * @throws {KValidationError} On a `where` that is not an object or names
+ *   another column, or on an id that is not a string or a number
  */
 const getId = (
   primaryKey: string,
-  where: object,
+  where: unknown,
   { fn, table }: { fn: string; table: string }
 ): string | number => {
-  const entries = Object.entries(where)
+  const entries = Object.entries(getWhere(where, { fn, name: table }))
   const [entry] = entries
 
   if (
