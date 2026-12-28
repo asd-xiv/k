@@ -19,4 +19,14 @@ const isValue = (input: unknown): input is Knex.Value =>
   input instanceof Date ||
   input instanceof Uint8Array
 
-export { isValue }
+/**
+ * Check that a value can name a row, as a primary key or a link column does
+ *
+ * @example
+ * isKeyValue(1) // => true
+ * isKeyValue(null) // => false
+ */
+const isKeyValue = (input: unknown): input is Knex.Value =>
+  input !== null && isValue(input)
+
+export { isKeyValue, isValue }

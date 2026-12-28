@@ -14,6 +14,7 @@ import type {
   TableName,
   Updateable,
 } from "#self/types.ts"
+import { formatKey } from "#self/utils/format-key.ts"
 import { getFields } from "#self/utils/get-fields.ts"
 import { labelQuery } from "#self/utils/label-query.ts"
 
@@ -49,7 +50,7 @@ const buildUpdateOne =
 
     if (row === undefined) {
       throw new KNotFoundError(
-        `@asd14/k/updateOne: no '${String(table)}' row has ${primaryKey} '${String(id)}'`
+        `@asd14/k/updateOne: no '${String(table)}' row has ${primaryKey} '${formatKey(id)}'`
       )
     }
 

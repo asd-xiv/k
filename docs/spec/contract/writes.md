@@ -51,12 +51,12 @@ await k.deleteMany("todos", {
 
 ### Throws
 
-| Given                                                                                                                    | Throws             |
-| :----------------------------------------------------------------------------------------------------------------------- | :----------------- |
-| `updateMany` or `deleteMany` with an empty `where`                                                                       | `KValidationError` |
-| `updateOne` or `deleteOne` with a `where` of other keys than the primary key, or a value other than a string or a number | `KValidationError` |
-| a `batch` with a `size` other than a positive integer                                                                    | `KValidationError` |
-| no `fields`, or `fields` other than an array of at least one column name                                                 | `KValidationError` |
-| `updateOne` or `deleteOne`, and no row has the id                                                                        | `KNotFoundError`   |
+| Given                                                                                                                                                 | Throws             |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| `updateMany` or `deleteMany` with an empty `where`                                                                                                    | `KValidationError` |
+| `updateOne` or `deleteOne` with a `where` of other keys than the primary key, or a value other than a string, number, boolean, bigint, Date or Buffer | `KValidationError` |
+| a `batch` with a `size` other than a positive integer                                                                                                 | `KValidationError` |
+| no `fields`, or `fields` other than an array of at least one column name                                                                              | `KValidationError` |
+| `updateOne` or `deleteOne`, and no row has the id                                                                                                     | `KNotFoundError`   |
 
 - Each `KValidationError` throws before the first Batch

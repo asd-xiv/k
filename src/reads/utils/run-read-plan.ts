@@ -1,13 +1,12 @@
 import { distinct } from "@asd14/m/array"
 import { pick } from "@asd14/m/object"
 import { isSomething } from "@asd14/m/type-guard"
-import type { Knex } from "knex"
 
-import { formatLinkKey } from "./format-link-key.ts"
 import { LINK } from "./to-read-plan.ts"
 import type { IncludePlan, ReadLevel, ReadPlan } from "./to-read-plan.ts"
 import type { RuntimeRow } from "#self/context.ts"
-import { isValue } from "#self/utils/is-value.ts"
+import { formatKey } from "#self/utils/format-key.ts"
+import { isKeyValue } from "#self/utils/is-value.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 import { transformRow } from "#self/utils/transform-row.ts"
 
@@ -16,10 +15,6 @@ type IncludeShape = Pick<
   IncludePlan,
   "alias" | "sourceKey" | "isMany" | "fields" | "readers"
 >
-
-// A `null` link relates to no row
-const isLinkValue = (input: unknown): input is Knex.Value =>
-  input !== null && isValue(input)
 
 /** The rows an include read, by the value each relates to, and the reads of their own includes */
 type IncludeRead = Readonly<{
@@ -40,7 +35,7 @@ const queryIncludes = (
   Promise.all(
     includes.map(async include => {
       const values = distinct(
-        parents.map(row => row[include.sourceKey]).filter(isLinkValue)
+        parents.map(row => row[include.sourceKey]).filter(isKeyValue)
       )
 
       if (values.length === 0) {
@@ -51,7 +46,7 @@ const queryIncludes = (
 
       return {
         include,
-        rowsByLink: Map.groupBy(rows, row => formatLinkKey(row[LINK])),
+        rowsByLink: Map.groupBy(rows, row => formatKey(row[LINK])),
         includeReads: await queryIncludes(include.includes, rows, { fn }),
       }
     })
@@ -81,8 +76,7 @@ const toRow = (
     ({ include, rowsByLink, includeReads: nested }): [string, unknown] => {
       const link = row[include.sourceKey]
       const related =
-        (isSomething(link) ? rowsByLink.get(formatLinkKey(link)) : undefined) ??
-        []
+        (isSomething(link) ? rowsByLink.get(formatKey(link)) : undefined) ?? []
       const rows = related.map(relatedRow => toRow(include, relatedRow, nested))
 
       return [include.alias, include.isMany ? rows : (rows[0] ?? null)]

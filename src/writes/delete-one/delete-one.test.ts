@@ -4,7 +4,6 @@ import { after, before, describe, test } from "node:test"
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { KInstance } from "#self/build-k.ts"
-import { KNotFoundError } from "#self/k-error.ts"
 
 let k: KInstance<TestModels>
 
@@ -40,7 +39,16 @@ describe("writes/delete-one/delete-one :: deleteOne :: valid", () => {
 })
 
 describe("writes/delete-one/delete-one :: deleteOne :: invalid", () => {
-  test("given [a primary key no row has] should [throw a KNotFoundError]", async () => {
-    await rejects(k.deleteOne("todos", { where: { id: 0 } }), KNotFoundError)
+  test("given [a primary key no row has] should [throw a KNotFoundError naming the id, a buffer as hex]", async () => {
+    const hash = Buffer.from("ab")
+
+    await rejects(k.deleteOne("todos", { where: { id: 0 } }), {
+      name: "KNotFoundError",
+      message: "@asd14/k/deleteOne: no 'todos' row has id '0'",
+    })
+    await rejects(k.deleteOne("tags", { where: { slug: hash as never } }), {
+      name: "KNotFoundError",
+      message: "@asd14/k/deleteOne: no 'tags' row has slug '6162'",
+    })
   })
 })

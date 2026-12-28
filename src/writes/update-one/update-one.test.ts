@@ -4,7 +4,6 @@ import { after, before, describe, test } from "node:test"
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { KInstance } from "#self/build-k.ts"
-import { KNotFoundError } from "#self/k-error.ts"
 
 let k: KInstance<TestModels>
 
@@ -42,14 +41,30 @@ describe("writes/update-one/update-one :: updateOne :: valid", () => {
 })
 
 describe("writes/update-one/update-one :: updateOne :: invalid", () => {
-  test("given [a primary key no row has] should [throw a KNotFoundError]", async () => {
+  test("given [a primary key no row has] should [throw a KNotFoundError naming the id, a buffer as hex]", async () => {
+    const hash = Buffer.from("ab")
+
     await rejects(
       k.updateOne("todos", {
         where: { id: 0 },
         data: { title: "x" },
         fields: ["id"],
       }),
-      KNotFoundError
+      {
+        name: "KNotFoundError",
+        message: "@asd14/k/updateOne: no 'todos' row has id '0'",
+      }
+    )
+    await rejects(
+      k.updateOne("tags", {
+        where: { slug: hash as never },
+        data: { name: "x" },
+        fields: ["slug"],
+      }),
+      {
+        name: "KNotFoundError",
+        message: "@asd14/k/updateOne: no 'tags' row has slug '6162'",
+      }
     )
   })
 })
