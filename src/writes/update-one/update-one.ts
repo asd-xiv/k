@@ -29,13 +29,17 @@ const buildUpdateOne =
     }: {
       where: Pick<Selectable<T>, PrimaryKeyOf<M, T>>
       data: Updateable<T>
-      /** The columns of the updated row to return, sent as the statement's `RETURNING` */
-      fields: Fields<T, F>
+      /** The columns of the updated row to return, sent as the statement's `RETURNING`. Must name the primary key */
+      fields: Fields<T, F, PrimaryKeyOf<M, T>>
     } & CallOptions
   ): Promise<PickFromTable<T, F>> => {
     const { primaryKey } = getModel(context, table)
     const id = getId(primaryKey, where, { fn: "updateOne", table })
-    const columns = getFields(fields, { fn: "updateOne", name: table })
+    const columns = getFields(fields, {
+      fn: "updateOne",
+      name: table,
+      primaryKey,
+    })
     const [row] = await updateRows(context, table, {
       fn: "updateOne",
       label,

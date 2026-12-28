@@ -164,11 +164,11 @@ await k.findMany("todos", {
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       orderBy: { created_at: "desc" },
       limit: 3,
       include: {
-        author: { fields: ["name"] }
+        author: { fields: ["id", "name"] }
       },
     },
   },
@@ -177,8 +177,9 @@ await k.findMany("todos", {
 //   id: number
 //   title: string
 //   comments: {
+//     id: number
 //     body: string
-//     author: { name: string } | null
+//     author: { id: number; name: string } | null
 //   }[]
 // }[]
 ```
@@ -263,7 +264,12 @@ in 2.5 ms.
 // 2. The 3 newest comments of each todo. k adds `author_id`, which the `author`
 // Include needs
 const newest = db("comments")
-  .select("comments.body", "comments.author_id", "comments.todo_id as klink")
+  .select(
+    "comments.id",
+    "comments.body",
+    "comments.author_id",
+    "comments.todo_id as klink"
+  )
   .select(
     db.raw("row_number() over (order by ?? desc) as ??", [
       "comments.created_at",
@@ -296,6 +302,7 @@ from (
 ) as "k_group"("k_value")
 cross join lateral (
   select
+    "comments"."id",
     "comments"."body",
     "comments"."author_id",
     "comments"."todo_id" as "klink",
@@ -317,12 +324,12 @@ a window function, because it is usually faster there, see
 ```ts
 // 3. The author of each comment
 const authors = await db("users")
-  .select("users.name", "users.id as klink")
+  .select("users.id", "users.name", "users.id as klink")
   .whereIn("users.id", [...new Set(comments.map(({ author_id }) => author_id))])
 ```
 
 ```sql
-select "users"."name", "users"."id" as "klink"
+select "users"."id", "users"."name", "users"."id" as "klink"
 from "users"
 where "users"."id" in (3, 1, 2)
 ```
@@ -365,7 +372,7 @@ I wrote the same 3 tasks with each tool, on Postgres 19, with 100,000 todos and
 
 | Tool         | Replaces knex | Type mistakes caught, of 16 | Setup, tokens | Tasks, tokens | Find, ms | Install, MB |
 | :----------- | :------------ | --------------------------: | ------------: | ------------: | -------: | ----------: |
-| k            | no            |                          16 |           255 |           307 |     4.55 |         4.6 |
+| k            | no            |                          16 |           255 |           311 |     4.55 |         4.6 |
 | knex by hand | -             |                           6 |           147 |           488 |     4.19 |         3.8 |
 | Prisma       | yes           |                           9 |           264 |           282 |     4.99 |        78.0 |
 | Drizzle      | yes           |                          14 |           388 |           446 |    14.52 |        11.0 |

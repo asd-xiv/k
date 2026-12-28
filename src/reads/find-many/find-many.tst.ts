@@ -21,11 +21,11 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
             orderBy: { created_at: "desc" },
             limit: 10,
             include: {
-              author: { fields: ["name"] },
-              tags: { fields: ["name"], limit: Infinity },
+              author: { fields: ["id", "name"] },
+              tags: { fields: ["slug", "name"], limit: Infinity },
             },
           },
-          owner: { fields: ["email"] },
+          owner: { fields: ["id", "email"] },
         },
       })
     ).type.toBe<
@@ -36,10 +36,10 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
         comments: {
           id: number
           body: string
-          author: { name: string } | null
-          tags: { name: string }[]
+          author: { id: number; name: string } | null
+          tags: { slug: string; name: string }[]
         }[]
-        owner: { email: string } | null
+        owner: { id: number; email: string } | null
       }[]
     >()
   })
@@ -60,10 +60,10 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
   test("given [a table without a model] should [type its rows from Tables]", async () => {
     expect(
       await k.findMany("comment_tags", {
-        fields: ["tag_slug"],
+        fields: ["id", "tag_slug"],
         limit: Infinity,
       })
-    ).type.toBe<{ tag_slug: string }[]>()
+    ).type.toBe<{ id: number; tag_slug: string }[]>()
   })
 })
 
@@ -251,17 +251,17 @@ describe("reads/find-many/find-many :: findMany :: invalid", () => {
     })
   })
 
-  test("given [an empty fields] should [fail]", () => {
-    // @ts-expect-error Type '[]' is not assignable to type 'Fields<"todos"
-    void k.findMany("todos", { fields: [], limit: 1 })
+  test("given [fields without the primary key] should [fail, and name the key]", () => {
+    // @ts-expect-error is not assignable to type '"fields must name the primary key 'id'"'
+    void k.findMany("todos", { fields: ["title"], limit: 1 })
   })
 
-  test("given [an empty fields in an include] should [fail]", () => {
+  test("given [fields without the primary key in an include] should [fail on the include, and name the key]", () => {
     void k.findMany("todos", {
       fields: ["id"],
       limit: 1,
-      // @ts-expect-error Property '0' is missing in type '[]'
-      include: { comments: { fields: [], limit: 1 } },
+      // @ts-expect-error is not assignable to type '"fields must name the primary key 'id'"'
+      include: { comments: { fields: ["body"], limit: 1 } },
     })
   })
 

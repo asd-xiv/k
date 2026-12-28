@@ -12,10 +12,10 @@ const findOpenTodos = (k: AppK, { ownerId }: { ownerId: number }) =>
     limit: 10,
     include: {
       comments: {
-        fields: ["body"],
+        fields: ["id", "body"],
         orderBy: { created_at: "desc" },
         limit: 2,
-        include: { author: { fields: ["name"] } },
+        include: { author: { fields: ["id", "name"] } },
       },
     },
   })

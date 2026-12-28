@@ -33,11 +33,15 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
   test("given [fields and a limit of Infinity] should [read every row, with only those fields]", async () => {
     deepStrictEqual(
       await k.findMany("users", {
-        fields: ["name"],
+        fields: ["id", "name"],
         orderBy: { id: "asc" },
         limit: Infinity,
       }),
-      [{ name: "Ada" }, { name: "Grace" }, { name: "Linus" }]
+      [
+        { id: 1, name: "Ada" },
+        { id: 2, name: "Grace" },
+        { id: 3, name: "Linus" },
+      ]
     )
   })
 
@@ -57,24 +61,27 @@ describe("reads/find-many/find-many :: findMany :: valid", () => {
   test("given [an include] should [attach it, without the link column it selected]", async () => {
     deepStrictEqual(
       await k.findMany("todos", {
-        fields: ["title"],
+        fields: ["id", "title"],
         where: { id: 3 },
         limit: 1,
-        include: { comments: { fields: ["body"], limit: 10 } },
+        include: { owner: { fields: ["id", "name"] } },
       }),
-      [{ title: "Call mom", comments: [{ body: "Say hi" }] }]
+      [{ id: 3, title: "Call mom", owner: { id: 1, name: "Ada" } }]
     )
   })
 
   test("given [a column with a read transform] should [transform it]", async () => {
     deepStrictEqual(
       await k.findMany("todos", {
-        fields: ["meta"],
+        fields: ["id", "meta"],
         where: { id: [1, 2] },
         orderBy: { id: "asc" },
         limit: 2,
       }),
-      [{ meta: { labels: ["home"] } }, { meta: null }]
+      [
+        { id: 1, meta: { labels: ["home"] } },
+        { id: 2, meta: null },
+      ]
     )
   })
 
@@ -95,9 +102,9 @@ describe("reads/find-many/find-many :: findMany :: edge", () => {
         fields: ["id", "owner_id"],
         where: { id: 4 },
         limit: 1,
-        include: { owner: { fields: ["name"] } },
+        include: { owner: { fields: ["id", "name"] } },
       }),
-      [{ id: 4, owner_id: 2, owner: { name: "Grace" } }]
+      [{ id: 4, owner_id: 2, owner: { id: 2, name: "Grace" } }]
     )
   })
 
@@ -148,20 +155,21 @@ describe("reads/find-many/find-many :: findMany :: edge", () => {
         await camelK.findMany(
           "k_notes" as never,
           {
-            fields: ["parentId"],
+            fields: ["id", "parentId"],
             where: { id: 2 },
             limit: 1,
             include: {
-              parent: { fields: ["body"] },
-              replies: { fields: ["body"], limit: 10 },
+              parent: { fields: ["id", "body"] },
+              replies: { fields: ["id", "body"], limit: 10 },
             },
           } as never
         ),
         [
           {
+            id: 2,
             parentId: 1,
-            parent: { body: "Which bug?" },
-            replies: [{ body: "Fixed it" }],
+            parent: { id: 1, body: "Which bug?" },
+            replies: [{ id: 3, body: "Fixed it" }],
           },
         ]
       )

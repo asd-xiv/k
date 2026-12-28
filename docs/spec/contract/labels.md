@@ -12,13 +12,13 @@ k.db.on("query-response", (rows, { queryContext }) => {
 
 await k.findMany("todos", {
   label: "feed/list",
-  fields: ["title"],
+  fields: ["id", "title"],
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       limit: 3,
-      include: { author: { fields: ["name"] } },
+      include: { author: { fields: ["id", "name"] } },
     },
   },
 })

@@ -8,7 +8,10 @@ declare const k: KInstance<TestModels>
 describe("reads/get-one/get-one :: getOne :: valid", () => {
   test("given [fields] should [return the row]", async () => {
     expect(
-      await k.getOne("tags", { fields: ["name"], where: { slug: "bug" } })
-    ).type.toBe<{ name: string }>()
+      await k.getOne("tags", {
+        fields: ["slug", "name"],
+        where: { slug: "bug" },
+      })
+    ).type.toBe<{ slug: string; name: string }>()
   })
 })

@@ -13,7 +13,7 @@ describe("reads/include/include :: include :: valid", () => {
       await k.include("todos", {
         rows: ROWS,
         include: {
-          comments: { fields: ["body"], limit: 10 },
+          comments: { fields: ["id", "body"], limit: 10 },
         },
       })
     ).type.toBe<
@@ -21,20 +21,25 @@ describe("reads/include/include :: include :: valid", () => {
         id: number
         title: string
         rank: number
-        comments: { body: string }[]
+        comments: { id: number; body: string }[]
       }[]
     >()
   })
 })
 
 describe("reads/include/include :: include :: edge", () => {
-  test("given [a variable typed Include] should [take rows with any columns, which k checks at runtime]", () => {
+  test("given [a variable typed Include] should [take rows with their primary key, and no other row]", () => {
     const titles = ROWS.map(({ title }) => ({ title }))
     const include: Include<TestModels, "todos"> = {
-      comments: { fields: ["body"], limit: 1 },
+      comments: { fields: ["id", "body"], limit: 1 },
     }
 
-    void k.include("todos", { rows: titles, include })
+    void k.include("todos", { rows: ROWS, include })
+    void k.include("todos", {
+      // @ts-expect-error Property 'id' is missing in type '{ title: string; }'
+      rows: titles,
+      include,
+    })
   })
 })
 
@@ -45,7 +50,7 @@ describe("reads/include/include :: include :: invalid", () => {
     void k.include("todos", {
       rows: ROWS,
       // @ts-expect-error Type '"bodi"' is not assignable to type 'ColumnName<"comments">'
-      include: { comments: { fields: ["bodi"], limit: 1 } },
+      include: { comments: { fields: ["id", "bodi"], limit: 1 } },
     })
   })
 
@@ -53,15 +58,15 @@ describe("reads/include/include :: include :: invalid", () => {
     void k.include("todos", {
       rows: ROWS,
       // @ts-expect-error 'coments' does not exist in type 'Include<
-      include: { coments: { fields: ["body"], limit: 1 } },
+      include: { coments: { fields: ["id", "body"], limit: 1 } },
     })
   })
 
   test("given [a many relation without a limit] should [fail on the relation only]", () => {
     void k.include("todos", {
       rows: ROWS,
-      // @ts-expect-error Property 'limit' is missing in type '{ fields: "body"[]; }'
-      include: { comments: { fields: ["body"] } },
+      // @ts-expect-error Property 'limit' is missing
+      include: { comments: { fields: ["id", "body"] } },
     })
   })
 
@@ -72,7 +77,7 @@ describe("reads/include/include :: include :: invalid", () => {
       // @ts-expect-error Type '{ title: string; }[]' is not assignable to type 'readonly Pick<Todo, "id">[]'
       rows: titles,
       include: {
-        comments: { fields: ["body"], limit: 1 },
+        comments: { fields: ["id", "body"], limit: 1 },
       },
     })
   })

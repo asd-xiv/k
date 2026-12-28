@@ -64,12 +64,15 @@ const tagsModel = {
 const k = buildK({ db, models: [todosModel, commentsModel, tagsModel] })
 ```
 
-| Field        | Means                                                                 | Default  |
-| :----------- | :-------------------------------------------------------------------- | :------- |
-| `table`      | the name of the table in knex's `Tables`                              | required |
-| `primaryKey` | the column `updateOne`, `deleteOne` and a batched write find a row by | `"id"`   |
-| `transforms` | the Transform of each column, by the dialect                          | -        |
-| `relations`  | the Relations of the table, by name                                   | -        |
+| Field        | Means                                                                                                                           | Default  |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------ | :------- |
+| `table`      | the name of the table in knex's `Tables`                                                                                        | required |
+| `primaryKey` | the column that identifies a row. Each `fields` must name it, and `updateOne`, `deleteOne` and a batched write find a row by it | `"id"`   |
+| `transforms` | the Transform of each column, by the dialect                                                                                    | -        |
+| `relations`  | the Relations of the table, by name                                                                                             | -        |
+
+- k returns rows only from a table whose primary key is one column
+- A junction table needs no primary key when k only joins through it, in `via`
 
 ### Relations
 

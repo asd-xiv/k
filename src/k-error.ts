@@ -7,7 +7,7 @@
  *
  * @example
  * try {
- *   await k.getOne("users", { fields: ["name"], where: { id: 9 } })
+ *   await k.getOne("users", { fields: ["id", "name"], where: { id: 9 } })
  * } catch (error) {
  *   if (!(error instanceof KNotFoundError)) throw error
  * }

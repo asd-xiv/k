@@ -5,7 +5,7 @@ import type { KDialect } from "./dialects/index.ts"
 
 /**
  * A table declared in knex's `Tables` interface. k reads every row type from
- * there, so a table needs no model to be queried
+ * there, so a table whose primary key is `id` needs no model
  *
  * @example
  * declare module "knex/types/tables.js" {
@@ -45,18 +45,23 @@ type NoKeys = Record<never, never>
 type ColumnName<T extends TableName> = keyof Selectable<T> & string
 
 /**
- * The columns a read or a write returns. A call names at least one: an empty
- * array infers `F` as `never`, so TypeScript requires a first column
+ * The columns a read or a write returns, with `P`, the primary key of the
+ * table, among them. Without it, TypeScript's error names the key
  */
 type Fields<
   T extends TableName,
-  F extends ColumnName<T> = ColumnName<T>,
-> = readonly F[] & ([F] extends [never] ? FirstField<T> : unknown)
+  F extends ColumnName<T>,
+  P extends ColumnName<T>,
+> = readonly F[] & CheckFields<T, F, P>
 
-// Ensure TypeScript blames the typo, not the whole array. A tuple,
-// `[F, ...F[]]`, asks for a first column too, but TypeScript then reports a
-// typo after the first column on the array
-type FirstField<T extends TableName> = { 0: ColumnName<T> }
+/** `unknown` when `F` contains the primary key, else the text of the error */
+type CheckFields<T extends TableName, F, P extends ColumnName<T>> = [
+  P,
+] extends [never]
+  ? `the model of '${T}' must name its primaryKey`
+  : [P] extends [F]
+    ? unknown
+    : `fields must name the primary key '${P}'`
 
 /**
  * Pick columns from a row of a table, as `Pick` does from a type
@@ -148,7 +153,8 @@ type Model<T extends TableName> = {
   table: T
 
   /**
-   * The column `updateOne`, `deleteOne` and a batched write find a row by
+   * The column that identifies a row. Each `fields` must name it, and `updateOne`,
+   * `deleteOne` and a batched write find a row by it
    *
    * @default "id"
    */
@@ -273,7 +279,7 @@ type CheckRelationWhere<M extends Models, R, W> = W extends object
     : CheckWhere<M, TargetOf<R>, W>
   : W
 
-/** The column `updateOne`, `deleteOne` and a batched write find a row by */
+/** The column that identifies a row of the table. `never` when the table has no `id` and no model with a `primaryKey` */
 type PrimaryKeyOf<M extends Models, T extends TableName> = (ModelOf<
   M,
   T
@@ -308,13 +314,13 @@ type CallOptions = {
 
 export type {
   CallOptions,
+  CheckFields,
   CheckOrderBy,
   CheckWhere,
   ColumnName,
   ColumnTransform,
   ColumnWhere,
   Fields,
-  FirstField,
   Insertable,
   Junction,
   ManyRelation,

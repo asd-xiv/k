@@ -4,12 +4,12 @@ This call asks for the 3 newest comments of each todo:
 
 ```ts
 await k.findMany("todos", {
-  fields: ["title"],
+  fields: ["id", "title"],
   where: { id: [1, 4] },
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       orderBy: { created_at: "desc" },
       limit: 3,
     },
@@ -57,6 +57,7 @@ from (
 ) as "k_group"("k_value")
 cross join lateral (
   select
+    "comments"."id",
     "comments"."body",
     "comments"."todo_id" as "klink",
     row_number() over (order by "comments"."created_at" desc) as "k_rank"
@@ -82,6 +83,7 @@ k sends this for the same call, on SQLite:
 select *
 from (
   select
+    "comments"."id",
     "comments"."body",
     "comments"."todo_id" as "klink",
     row_number() over (
@@ -106,7 +108,7 @@ returns them as JSON:
 select "p"."id", (
   select coalesce(json_agg(agg), '[]')
   from (
-    select "comments"."body"
+    select "comments"."id", "comments"."body"
     from "comments"
     where "comments"."todo_id" = "p"."id"
     order by "comments"."created_at" desc
@@ -177,11 +179,11 @@ const todos = await k.findMany("todos", {
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       where: { author_id: { not: blockedId } },
       orderBy: { created_at: "desc" },
       limit: 3,
-      include: { author: { fields: ["name"] } },
+      include: { author: { fields: ["id", "name"] } },
     },
   },
 })
@@ -203,7 +205,7 @@ const newestComments = await k
   .db("todos")
   .joinRaw(
     `cross join lateral (
-      select todo_id, author_id, body, created_at
+      select id, todo_id, author_id, body, created_at
       from comments
       where todo_id = todos.id and author_id <> ?
       order by created_at desc
@@ -216,14 +218,20 @@ const newestComments = await k
     todos.map(todo => todo.id)
   )
   .orderBy("newest.created_at", "desc")
-  .select("newest.todo_id", "newest.author_id", "newest.body")
+  .select("newest.id", "newest.todo_id", "newest.author_id", "newest.body")
 
 const comments = await k.include("comments", {
   rows: newestComments,
-  include: { author: { fields: ["name"] } },
+  include: { author: { fields: ["id", "name"] } },
 })
 // => [
-//   { todo_id: 4, author_id: 3, body: "Fixed it", author: { name: "Linus" } },
+//   {
+//     id: 7,
+//     todo_id: 4,
+//     author_id: 3,
+//     body: "Fixed it",
+//     author: { id: 3, name: "Linus" },
+//   },
 //   …
 // ]
 

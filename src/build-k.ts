@@ -68,10 +68,10 @@ type KInstance<M extends Models> = {
   readonly exists: ExistsFn<M>
 
   /** Insert a row, and return it */
-  readonly create: CreateFn
+  readonly create: CreateFn<M>
 
   /** Insert rows, and return them */
-  readonly createMany: CreateManyFn
+  readonly createMany: CreateManyFn<M>
 
   /** Update a row by its primary key, and return it */
   readonly updateOne: UpdateOneFn<M>
@@ -134,9 +134,9 @@ type KInstance<M extends Models> = {
  * await k.findMany("todos", {
  *   fields: ["id", "title"],
  *   limit: 10,
- *   include: { comments: { fields: ["body"], limit: 3 } },
+ *   include: { comments: { fields: ["id", "body"], limit: 3 } },
  * })
- * // => [{ id: 1, title: "Buy milk", comments: [{ body: "Oat milk" }] }]
+ * // => [{ id: 1, title: "Buy milk", comments: [{ id: 1, body: "Oat milk" }] }]
  */
 const buildK = <const M extends Models = readonly []>({
   db,

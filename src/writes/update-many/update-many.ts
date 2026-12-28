@@ -1,6 +1,7 @@
 import type { BatchOptions } from "../utils/run-batches.ts"
 import { updateRows } from "../utils/update-rows.ts"
 import { writeMatching } from "../utils/write-matching.ts"
+import { getModel } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 import type {
   CallOptions,
@@ -29,8 +30,8 @@ const buildUpdateMany =
     }: {
       where: Where<M, T>
       data: Updateable<T>
-      /** The columns of each updated row to return, sent as the statement's `RETURNING` */
-      fields: Fields<T, F>
+      /** The columns of each updated row to return, sent as the statement's `RETURNING`. Must name the primary key */
+      fields: Fields<T, F, PrimaryKeyOf<M, T>>
       /** Write in batches of `size` rows. Without it, one statement writes them all */
       batch?: BatchOptions<
         Selectable<T>[PrimaryKeyOf<M, T>],
@@ -38,7 +39,12 @@ const buildUpdateMany =
       >
     } & CallOptions
   ): Promise<PickFromTable<T, F>[]> => {
-    const columns = getFields(fields, { fn: "updateMany", name: table })
+    const { primaryKey } = getModel(context, table)
+    const columns = getFields(fields, {
+      fn: "updateMany",
+      name: table,
+      primaryKey,
+    })
     const results = await writeMatching(
       context,
       table,

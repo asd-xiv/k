@@ -33,11 +33,11 @@ describe("writes/create/create :: create :: invalid", () => {
     void k.create("tags", { data: { slug: "bug", name: "Bug" } })
   })
 
-  test("given [empty fields] should [fail]", () => {
+  test("given [fields without the primary key] should [fail, and name the key]", () => {
     void k.create("tags", {
       data: { slug: "bug", name: "Bug" },
-      // @ts-expect-error Property '0' is missing in type '[]'
-      fields: [],
+      // @ts-expect-error is not assignable to type '"fields must name the primary key 'slug'"'
+      fields: ["name"],
     })
   })
 

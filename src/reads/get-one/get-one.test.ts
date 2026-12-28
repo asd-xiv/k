@@ -18,10 +18,10 @@ describe("reads/get-one/get-one :: getOne :: valid", () => {
   test("given [a where that a row matches] should [return that row]", async () => {
     deepStrictEqual(
       await k.getOne("tags", {
-        fields: ["name"],
+        fields: ["slug", "name"],
         where: { slug: "bug" },
       }),
-      { name: "Bug" }
+      { slug: "bug", name: "Bug" }
     )
   })
 
@@ -43,7 +43,7 @@ describe("reads/get-one/get-one :: getOne :: edge", () => {
   test("given [no where, and a table without rows] should [throw a KNotFoundError naming the where {}]", async () => {
     await k.db("comment_tags").delete()
 
-    await rejects(k.getOne("comment_tags", { fields: ["tag_slug"] }), {
+    await rejects(k.getOne("comment_tags", { fields: ["id", "tag_slug"] }), {
       name: "KNotFoundError",
       message: /matches the where \{\}$/,
     })

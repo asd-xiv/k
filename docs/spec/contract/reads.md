@@ -21,17 +21,22 @@ await k.findMany("todos", {
   fields: ["id", "title"],
   limit: 10,
   include: {
-    owner: { fields: ["name"] },
-    comments: { fields: ["body"], orderBy: { id: "desc" }, limit: 3 },
+    owner: { fields: ["id", "name"] },
+    comments: { fields: ["id", "body"], orderBy: { id: "desc" }, limit: 3 },
   },
 })
 // The result type:
-// { id: number; title: string; owner: { name: string } | null; comments: { body: string }[] }[]
+// {
+//   id: number
+//   title: string
+//   owner: { id: number; name: string } | null
+//   comments: { id: number; body: string }[]
+// }[]
 ```
 
 | Option    | `findMany` | `findOne`, `getOne` | a `many` Include | a `one` Include | Means                                                                       |
 | :-------- | :--------- | :------------------ | :--------------- | :-------------- | :-------------------------------------------------------------------------- |
-| `fields`  | required   | required            | required         | required        | the columns of each row, at least one                                       |
+| `fields`  | required   | required            | required         | required        | the columns of each row, with the primary key                               |
 | `where`   | yes        | yes                 | yes              | yes             | see [where.md](where.md)                                                    |
 | `orderBy` | yes        | yes                 | yes              | -               | `{ [column]: "asc" \| "desc" }`, in order of priority                       |
 | `limit`   | required   | -                   | required         | -               | an integer from 0 to `Number.MAX_SAFE_INTEGER`, or `Infinity` for every row |
@@ -54,13 +59,17 @@ const rows = await k.db("todos").select("id", "title").where("title", "like", "%
 await k.include("todos", {
   rows,
   include: {
-    comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+    comments: { fields: ["id", "body"], orderBy: { id: "asc" }, limit: 1 },
   },
 })
-// => [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
+// => [{ id: 4, title: "Fix bug", comments: [{ id: 5, body: "Which bug?" }] }]
 ```
 
 - The rows need each Relation's Link column, eg. `id` for `comments`
+- When `include` is a variable typed `Include`, TypeScript cannot tell which
+  Relations and `fields` it names. It checks only that the rows have the primary
+  key, and k checks the rest at runtime. Write the variable with
+  `as const satisfies Include<…>` to keep every check in the types
 - k leaves the rows' own columns as the query read them, without running their
   Transforms
 
@@ -68,7 +77,7 @@ await k.include("todos", {
 
 | Given                                                                                                                                                | Throws             |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
-| no `fields`, or `fields` other than an array of at least one column name                                                                             | `KValidationError` |
+| no `fields`, or `fields` that is not an array of column names, or lacks the primary key                                                              | `KValidationError` |
 | no `limit` on `findMany` or a `many` Include                                                                                                         | `KValidationError` |
 | a `limit` or an `offset` the options table above does not accept                                                                                     | `KValidationError` |
 | an `orderBy` direction other than `asc` or `desc`                                                                                                    | `KValidationError` |

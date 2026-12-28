@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 
 import { getFields } from "./get-fields.ts"
 
-const CALL = { fn: "create", name: "todos" }
+const CALL = { fn: "create", name: "todos", primaryKey: "id" }
 
 describe("utils/get-fields :: getFields :: valid", () => {
   test("given [an array of column names] should [return it]", () => {
@@ -17,15 +17,20 @@ describe("utils/get-fields :: getFields :: invalid", () => {
       throws(() => getFields(input, CALL), {
         name: "KValidationError",
         message:
-          /^@asd14\/k\/create: the fields of 'todos' must be an array of at least one column name, got /,
+          /^@asd14\/k\/create: the fields of 'todos' must be an array of column names, got /,
       })
     }
   })
 
-  test("given [an empty array] should [throw a KValidationError that shows it got []]", () => {
-    throws(() => getFields([], CALL), {
-      name: "KValidationError",
-      message: /got \[\]$/,
-    })
+  test("given [an array without the primary key, or an empty one] should [throw a KValidationError naming the key, and the columns it got]", () => {
+    for (const [input, shown] of [
+      [["title"], '["title"]'],
+      [[], "[]"],
+    ] as const) {
+      throws(() => getFields(input, CALL), {
+        name: "KValidationError",
+        message: `@asd14/k/create: the fields of 'todos' must name the primary key 'id', got ${shown}`,
+      })
+    }
   })
 })

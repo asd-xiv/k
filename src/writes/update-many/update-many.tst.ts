@@ -11,16 +11,16 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
       await k.updateMany("tags", {
         where: { name: "Bug" },
         data: { name: "Bugs" },
-        fields: ["name"],
+        fields: ["slug", "name"],
       })
-    ).type.toBe<{ name: string }[]>()
+    ).type.toBe<{ slug: string; name: string }[]>()
   })
 
   test("given [a batch] should [type the failed keys by the primary key]", () => {
     void k.updateMany("tags", {
       where: { name: "Bug" },
       data: { name: "Bugs" },
-      fields: ["name"],
+      fields: ["slug", "name"],
       batch: {
         size: 10,
         onError: (_error, keys) => {
@@ -34,11 +34,11 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
     void k.updateMany("tags", {
       where: { name: "Bug" },
       data: { name: "Bugs" },
-      fields: ["name"],
+      fields: ["slug", "name"],
       batch: {
         size: 10,
         onComplete: rows => {
-          expect(rows).type.toBe<{ name: string }[]>()
+          expect(rows).type.toBe<{ slug: string; name: string }[]>()
         },
       },
     })

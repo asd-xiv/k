@@ -1,5 +1,5 @@
 ---
-version: 0.7.2
+version: 0.8.0
 status: ready
 stage: alpha
 ---
@@ -55,7 +55,9 @@ const commentsModel = {
   },
 } satisfies Model<"comments">
 
-const k = buildK({ db, models: [todosModel, commentsModel] })
+const tagsModel = { table: "tags", primaryKey: "slug" } satisfies Model<"tags">
+
+const k = buildK({ db, models: [todosModel, commentsModel, tagsModel] })
 ```
 
 Model relations are plain objects. No classes, no decorators. `k.db` is your
@@ -93,10 +95,10 @@ await k.findMany("todos", {
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       orderBy: { created_at: "desc" },
       limit: 3,
-      include: { author: { fields: ["name"] } },
+      include: { author: { fields: ["id", "name"] } },
     },
   },
 })
@@ -104,8 +106,9 @@ await k.findMany("todos", {
 //   id: number
 //   title: string
 //   comments: {
+//     id: number
 //     body: string
-//     author: { name: string } | null
+//     author: { id: number; name: string } | null
 //   }[]
 // }[]
 ```
@@ -127,7 +130,7 @@ declare no type of its own for a table.
 
 - The result type of a read holds the `fields` and the Includes it names, at any
   depth, see [reads.md](spec/contract/reads.md#contract)
-- A table without a Model works in every function, see
+- A table whose primary key is `id` works in every function without a Model, see
   [build-k.md](spec/contract/build-k.md#contract)
 - `create` takes the insert type `Tables` declares, eg. without `id`, see
   [writes.md](spec/contract/writes.md#contract)
@@ -147,8 +150,9 @@ await k.updateMany("todos", {
 // every todo
 ```
 
-Each read and write names the columns it returns, and each read of many rows a
-`limit`. A missing value throws, instead of matching every row
+Each read and write names the columns it returns, the primary key among them,
+and each read of many rows a `limit`. A missing value throws, instead of
+matching every row
 
 A call should touch and return only the rows and columns the caller names, and a
 missing value should never widen it.
@@ -159,6 +163,7 @@ missing value should never widen it.
   network a transfer
 - A route can't pass on a column it didn't ask for, eg. a `password_hash` it
   forwards to the client
+- A later call can't update or delete a row read without its primary key
 - A read without a limit grows with its table, so a route that is fast on test
   data can time out in production
 - A `where` built from an unset value, eg. `{ id: params.id }`, would read,
@@ -166,10 +171,10 @@ missing value should never widen it.
 
 **Effects**:
 
-- Each read and each Include requires `fields`, see
+- Each read and each Include requires `fields`, with the primary key, see
   [reads.md](spec/contract/reads.md#options)
-- `create`, `createMany`, `updateOne` and `updateMany` require `fields`, see
-  [writes.md](spec/contract/writes.md#contract)
+- `create`, `createMany`, `updateOne` and `updateMany` require `fields`, with
+  the primary key, see [writes.md](spec/contract/writes.md#contract)
 - `findMany` and each `many` Include require a `limit`, see
   [reads.md](spec/contract/reads.md#options)
 - A `where` key set to `undefined` throws, see

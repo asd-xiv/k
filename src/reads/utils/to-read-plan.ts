@@ -64,12 +64,12 @@ type IncludePlan = ReadLevel &
  * `todos.comments`
  *
  * @throws {KValidationError} On options, a `where`, an `orderBy` or an `include`
- *   that is not an object, or on fields other than an array of at least one
- *   column name
+ *   that is not an object, or on fields that are not an array of column names,
+ *   or lack the primary key
  */
 const getReadOptions = (
   options: unknown,
-  { fn, name }: { fn: string; name: string }
+  { fn, name, primaryKey }: { fn: string; name: string; primaryKey: string }
 ): ReadOptions => {
   if (!isPlainObject(options)) {
     throw new KValidationError(
@@ -89,7 +89,10 @@ const getReadOptions = (
     }
   }
 
-  return { ...options, fields: getFields(options["fields"], { fn, name }) }
+  return {
+    ...options,
+    fields: getFields(options["fields"], { fn, name, primaryKey }),
+  }
 }
 
 /**
@@ -167,7 +170,12 @@ const toIncludePlans = (
     }
     const relation = getRelation(context, table, alias, call)
     const name = `${table}.${alias}`
-    const readOptions = getReadOptions(options, { fn: call.fn, name })
+    const { primaryKey, readers } = getModel(context, relation.table)
+    const readOptions = getReadOptions(options, {
+      fn: call.fn,
+      name,
+      primaryKey,
+    })
     // A `one` relation has no page, so it reads every related row. A `many`
     // relation's page applies to the related rows of each value
     const page = relation.isMany
@@ -219,7 +227,7 @@ const toIncludePlans = (
 
     return {
       fields: readOptions.fields,
-      readers: getModel(context, relation.table).readers,
+      readers,
       includes,
       alias,
       isMany: relation.isMany,
@@ -237,11 +245,11 @@ const toIncludePlans = (
  *
  * @example
  * const plan = toReadPlan(context, "todos", {
- *   fields: ["title"],
+ *   fields: ["id", "title"],
  *   limit: 10,
- *   include: { comments: { fields: ["body"], limit: 3 } },
+ *   include: { comments: { fields: ["id", "body"], limit: 3 } },
  * }, { fn: "findMany" })
- * // => { call: { fn: "findMany", table: "todos" }, fields: ["title"], readers: {}, query, includes: [{ alias: "comments", … }] }
+ * // => { call: { fn: "findMany", table: "todos" }, fields: ["id", "title"], readers: {}, query, includes: [{ alias: "comments", … }] }
  */
 const toReadPlan = (
   context: Context,
@@ -250,7 +258,8 @@ const toReadPlan = (
   { fn, label }: Pick<KQueryContext, "fn" | "label">
 ): ReadPlan => {
   const call = { fn, table, label }
-  const readOptions = getReadOptions(options, { fn, name: table })
+  const { primaryKey, readers } = getModel(context, table)
+  const readOptions = getReadOptions(options, { fn, name: table, primaryKey })
   const { limit, offset } = getPage(readOptions, { fn, name: table })
   const includes = toIncludePlans(context, table, readOptions.include, call)
   const { query, sorts } = toBaseQuery(
@@ -267,7 +276,7 @@ const toReadPlan = (
 
   return {
     fields: readOptions.fields,
-    readers: getModel(context, table).readers,
+    readers,
     includes,
     query,
     call,

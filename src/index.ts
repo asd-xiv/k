@@ -15,6 +15,7 @@ export type {
   OneRelation,
   Operators,
   OrderBy,
+  PrimaryKeyOf,
   Relation,
   Selectable,
   TableName,

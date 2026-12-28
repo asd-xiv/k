@@ -34,7 +34,9 @@ const commentsModel = {
   },
 } satisfies Model<"comments">
 
-const k = buildK({ db, models: [todosModel, commentsModel] })
+const tagsModel = { table: "tags", primaryKey: "slug" } satisfies Model<"tags">
+
+const k = buildK({ db, models: [todosModel, commentsModel, tagsModel] })
 ```
 
 Model relations are plain objects. No classes, no decorators. `k.db` is your
@@ -52,10 +54,10 @@ await k.findMany("todos", {
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       orderBy: { created_at: "desc" },
       limit: 3,
-      include: { author: { fields: ["name"] } },
+      include: { author: { fields: ["id", "name"] } },
     },
   },
 })
@@ -63,8 +65,9 @@ await k.findMany("todos", {
 //   id: number
 //   title: string
 //   comments: {
+//     id: number
 //     body: string
-//     author: { name: string } | null
+//     author: { id: number; name: string } | null
 //   }[]
 // }[]
 ```
@@ -85,8 +88,9 @@ await k.updateMany("todos", {
 // every todo
 ```
 
-Each read and write names the columns it returns, and each read of many rows a
-`limit`. A missing value throws, instead of matching every row
+Each read and write names the columns it returns, the primary key among them,
+and each read of many rows a `limit`. A missing value throws, instead of
+matching every row
 
 **🧭 Complete and actionable errors**
 
@@ -235,10 +239,10 @@ npx skills add asd-xiv/k/.ai
      limit: 10,
      include: {
        comments: {
-         fields: ["body"],
+         fields: ["id", "body"],
          orderBy: { created_at: "desc" },
          limit: 2,
-         include: { author: { fields: ["name"] } },
+         include: { author: { fields: ["id", "name"] } },
        },
      },
    })
@@ -246,14 +250,14 @@ npx skills add asd-xiv/k/.ai
    //   {
    //     id: 3,
    //     title: "Call mom",
-   //     comments: [{ body: "Say hi", author: { name: "Grace" } }],
+   //     comments: [{ id: 4, body: "Say hi", author: { id: 2, name: "Grace" } }],
    //   },
    //   {
    //     id: 1,
    //     title: "Buy milk",
    //     comments: [
-   //       { body: "Spam", author: { name: "Linus" } },
-   //       { body: "Yes, oat", author: { name: "Ada" } },
+   //       { id: 3, body: "Spam", author: { id: 3, name: "Linus" } },
+   //       { id: 2, body: "Yes, oat", author: { id: 1, name: "Ada" } },
    //     ],
    //   },
    // ]
@@ -265,12 +269,17 @@ npx skills add asd-xiv/k/.ai
    type Todos = {
      id: number
      title: string
-     comments: { body: string; author: { name: string } | null }[]
+     comments: {
+       id: number
+       body: string
+       author: { id: number; name: string } | null
+     }[]
    }[]
    ```
 
    - A `many` relation reads as an array, a `one` relation as a row or `null`
    - k reads each relation in one query, whatever the number of todos
+   - Each `fields` must name the primary key of its table, eg. `id`
    - `findMany` and each `many` include require a `limit`
    - An include's `limit` counts the comments of each todo: `limit: 2` reads up
      to 2 per todo, not 2 in all
@@ -364,7 +373,7 @@ await k.findMany("todos", {
 `findOne` reads the first row, or `undefined`:
 
 ```ts
-await k.findOne("todos", { fields: ["title"], where: { owner_id: 3 } })
+await k.findOne("todos", { fields: ["id", "title"], where: { owner_id: 3 } })
 // => undefined
 ```
 
@@ -372,11 +381,11 @@ await k.findOne("todos", { fields: ["title"], where: { owner_id: 3 } })
 
 ```ts
 await k.getOne("todos", {
-  fields: ["title"],
+  fields: ["id", "title"],
   where: { id: 4 },
-  include: { owner: { fields: ["name"] } },
+  include: { owner: { fields: ["id", "name"] } },
 })
-// => { title: "Fix bug", owner: { name: "Grace" } }
+// => { id: 4, title: "Fix bug", owner: { id: 2, name: "Grace" } }
 ```
 
 Both take the options of `findMany`, without `limit` and `offset`.
@@ -451,23 +460,23 @@ await k.deleteMany("comments", { where: { author: { name: "Linus" } } })
 
 ```ts
 await k.findMany("todos", {
-  fields: ["title"],
+  fields: ["id", "title"],
   orderBy: { created_at: "asc" },
   limit: 2,
   offset: 2,
 })
-// => [{ title: "Call mom" }, { title: "Fix bug" }]
+// => [{ id: 3, title: "Call mom" }, { id: 4, title: "Fix bug" }]
 ```
 
 `limit: Infinity` reads every row:
 
 ```ts
 await k.findMany("users", {
-  fields: ["name"],
+  fields: ["id", "name"],
   orderBy: { id: "asc" },
   limit: Infinity,
 })
-// => [{ name: "Ada" }, { name: "Grace" }, { name: "Linus" }]
+// => [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }, { id: 3, name: "Linus" }]
 ```
 
 ### Count rows
@@ -493,7 +502,7 @@ Catch an error by its class:
 import { KNotFoundError } from "@asd14/k"
 
 try {
-  await k.getOne("users", { fields: ["name"], where: { id: 9 } })
+  await k.getOne("users", { fields: ["id", "name"], where: { id: 9 } })
 } catch (error) {
   if (!(error instanceof KNotFoundError)) throw error
 
@@ -546,9 +555,9 @@ k.db.on("query-error", logDuration)
 
 await k.findMany("todos", {
   label: "feed/list",
-  fields: ["title"],
+  fields: ["id", "title"],
   limit: 10,
-  include: { comments: { fields: ["body"], limit: 3 } },
+  include: { comments: { fields: ["id", "body"], limit: 3 } },
 })
 // => { fn: "findMany", table: "todos", label: "feed/list" } 0.84
 // => { fn: "findMany", table: "todos", include: "comments", label: "feed/list" } 0.61
@@ -718,10 +727,10 @@ that owns it:
        limit: 10,
        include: {
          comments: {
-           fields: ["body"],
+           fields: ["id", "body"],
            orderBy: { created_at: "desc" },
            limit: 2,
-           include: { author: { fields: ["name"] } },
+           include: { author: { fields: ["id", "name"] } },
          },
        },
      })
@@ -733,7 +742,8 @@ that owns it:
 
 - A model names each related table by its name, so no feature folder imports
   another
-- A table without relations needs no model, only its `Tables` entry
+- A table without relations, transforms or a primary key other than `id` needs
+  no model, only its `Tables` entry
 - Call k in place for a short query, eg.
   `k.deleteMany("comments", { where: { author: { name } } })`. A function would
   only repeat it
@@ -750,10 +760,10 @@ const rows = await k.db("todos").select("id", "title").where("title", "like", "%
 await k.include("todos", {
   rows,
   include: {
-    comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+    comments: { fields: ["id", "body"], orderBy: { id: "asc" }, limit: 1 },
   },
 })
-// => [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
+// => [{ id: 4, title: "Fix bug", comments: [{ id: 5, body: "Which bug?" }] }]
 ```
 
 - The rows need the column each relation starts at, eg. `id` for `comments`
@@ -765,12 +775,15 @@ await k.include("todos", {
 A comment has tags, through the `comment_tags` table:
 
 ```ts
+import type { Knex } from "knex"
+
 type Tag = {
   slug: string
   name: string
 }
 
 type CommentTag = {
+  id: number
   comment_id: number
   tag_slug: string
 }
@@ -778,12 +791,13 @@ type CommentTag = {
 declare module "knex/types/tables.js" {
   interface Tables {
     tags: Tag
-    comment_tags: CommentTag
+    comment_tags: Knex.CompositeTableType<CommentTag, Omit<CommentTag, "id">>
   }
 }
 ```
 
-Name the junction table in `via`:
+Name the junction table in `via`, and the primary key of `tags`, which is not
+`id`:
 
 ```ts
 const commentsModel = {
@@ -796,20 +810,25 @@ const commentsModel = {
     },
   },
 } satisfies Model<"comments">
+
+const tagsModel = {
+  table: "tags",
+  primaryKey: "slug",
+} satisfies Model<"tags">
 ```
 
 ```ts
 await k.findMany("comments", {
-  fields: ["body"],
+  fields: ["id", "body"],
   where: { todo_id: 4 },
   orderBy: { id: "asc" },
   limit: 10,
-  include: { tags: { fields: ["name"], orderBy: { name: "asc" }, limit: 5 } },
+  include: { tags: { fields: ["slug", "name"], orderBy: { name: "asc" }, limit: 5 } },
 })
 // => [
-//   { body: "Which bug?", tags: [{ name: "Bug" }, { name: "Question" }] },
-//   { body: "The login one", tags: [{ name: "Bug" }] },
-//   { body: "Fixed it", tags: [] },
+//   { id: 5, body: "Which bug?", tags: [{ slug: "bug", name: "Bug" }, { slug: "question", name: "Question" }] },
+//   { id: 6, body: "The login one", tags: [{ slug: "bug", name: "Bug" }] },
+//   { id: 7, body: "Fixed it", tags: [] },
 // ]
 ```
 
@@ -817,6 +836,9 @@ await k.findMany("comments", {
   then the one that points to the related table
 - `on` names the column of this table, then the column of the related table, as
   in any relation
+- Give the junction table its own `id`, and keep the pair of columns unique.
+  Other tables can then point to a link by its `id`, and `updateOne` and
+  `deleteOne` can find it
 
 ### Store JSON in a column
 
@@ -839,8 +861,8 @@ const todosModel = {
 ```
 
 ```ts
-await k.findOne("todos", { fields: ["title", "meta"], where: { id: 3 } })
-// => { title: "Call mom", meta: { labels: ["family", "home"] } }
+await k.findOne("todos", { fields: ["id", "title", "meta"], where: { id: 3 } })
+// => { id: 3, title: "Call mom", meta: { labels: ["family", "home"] } }
 ```
 
 - `write` runs on the `data` of each write, never on a `where`
@@ -897,8 +919,8 @@ await k.deleteMany("todos", {
 
 ### Find rows by a primary key other than `id`
 
-`primaryKey` names the column `updateOne`, `deleteOne` and a batched write find
-a row by:
+`primaryKey` names the column that identifies a row. Each `fields` must name it,
+and `updateOne`, `deleteOne` and a batched write find a row by it:
 
 ```ts
 const tagsModel = {

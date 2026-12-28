@@ -1,4 +1,5 @@
 import { insertRows } from "../utils/insert-rows.ts"
+import { getModel } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 import { KError } from "#self/k-error.ts"
 import type {
@@ -6,13 +7,15 @@ import type {
   ColumnName,
   Fields,
   Insertable,
+  Models,
   PickFromTable,
+  PrimaryKeyOf,
   TableName,
 } from "#self/types.ts"
 import { getFields } from "#self/utils/get-fields.ts"
 
 const buildCreate =
-  (context: Context) =>
+  <M extends Models>(context: Context) =>
   async <const T extends TableName, const F extends ColumnName<T>>(
     table: T,
     {
@@ -21,11 +24,16 @@ const buildCreate =
       label,
     }: {
       data: Insertable<T>
-      /** The columns of the new row to return, sent as the statement's `RETURNING` */
-      fields: Fields<T, F>
+      /** The columns of the new row to return, sent as the statement's `RETURNING`. Must name the primary key */
+      fields: Fields<T, F, PrimaryKeyOf<M, T>>
     } & CallOptions
   ): Promise<PickFromTable<T, F>> => {
-    const columns = getFields(fields, { fn: "create", name: table })
+    const { primaryKey } = getModel(context, table)
+    const columns = getFields(fields, {
+      fn: "create",
+      name: table,
+      primaryKey,
+    })
     const [row] = await insertRows(context, table, [data], {
       fn: "create",
       label,
@@ -41,7 +49,7 @@ const buildCreate =
     return row as PickFromTable<T, F>
   }
 
-type CreateFn = ReturnType<typeof buildCreate>
+type CreateFn<M extends Models> = ReturnType<typeof buildCreate<M>>
 
 export { buildCreate }
 export type { CreateFn }

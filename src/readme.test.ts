@@ -32,10 +32,10 @@ describe("README :: Features :: valid", () => {
       limit: 10,
       include: {
         comments: {
-          fields: ["body"],
+          fields: ["id", "body"],
           orderBy: { created_at: "desc" },
           limit: 3,
-          include: { author: { fields: ["name"] } },
+          include: { author: { fields: ["id", "name"] } },
         },
       },
     })
@@ -45,18 +45,18 @@ describe("README :: Features :: valid", () => {
         id: 4,
         title: "Fix bug",
         comments: [
-          { body: "Fixed it", author: { name: "Linus" } },
-          { body: "The login one", author: { name: "Grace" } },
-          { body: "Which bug?", author: { name: "Ada" } },
+          { id: 7, body: "Fixed it", author: { id: 3, name: "Linus" } },
+          { id: 6, body: "The login one", author: { id: 2, name: "Grace" } },
+          { id: 5, body: "Which bug?", author: { id: 1, name: "Ada" } },
         ],
       },
       {
         id: 1,
         title: "Buy milk",
         comments: [
-          { body: "Spam", author: { name: "Linus" } },
-          { body: "Yes, oat", author: { name: "Ada" } },
-          { body: "Oat milk?", author: { name: "Grace" } },
+          { id: 3, body: "Spam", author: { id: 3, name: "Linus" } },
+          { id: 2, body: "Yes, oat", author: { id: 1, name: "Ada" } },
+          { id: 1, body: "Oat milk?", author: { id: 2, name: "Grace" } },
         ],
       },
     ])
@@ -86,7 +86,7 @@ describe("README :: Features :: valid", () => {
         limit: 10,
         include: {
           comments: {
-            fields: ["body"],
+            fields: ["id", "body"],
             // @ts-expect-error -- the README quotes the message of this value
             orderBy: { created_at: "descending" },
             limit: 3,
@@ -130,10 +130,10 @@ describe("README :: Quick Start :: valid", () => {
       limit: 10,
       include: {
         comments: {
-          fields: ["body"],
+          fields: ["id", "body"],
           orderBy: { created_at: "desc" },
           limit: 2,
-          include: { author: { fields: ["name"] } },
+          include: { author: { fields: ["id", "name"] } },
         },
       },
     })
@@ -142,14 +142,14 @@ describe("README :: Quick Start :: valid", () => {
       {
         id: 3,
         title: "Call mom",
-        comments: [{ body: "Say hi", author: { name: "Grace" } }],
+        comments: [{ id: 4, body: "Say hi", author: { id: 2, name: "Grace" } }],
       },
       {
         id: 1,
         title: "Buy milk",
         comments: [
-          { body: "Spam", author: { name: "Linus" } },
-          { body: "Yes, oat", author: { name: "Ada" } },
+          { id: 3, body: "Spam", author: { id: 3, name: "Linus" } },
+          { id: 2, body: "Yes, oat", author: { id: 1, name: "Ada" } },
         ],
       },
     ])
@@ -204,35 +204,45 @@ describe("README :: How to :: valid", () => {
   test("given [Page through rows] should [return its results]", async () => {
     deepStrictEqual(
       await k.findMany("todos", {
-        fields: ["title"],
+        fields: ["id", "title"],
         orderBy: { created_at: "asc" },
         limit: 2,
         offset: 2,
       }),
-      [{ title: "Call mom" }, { title: "Fix bug" }]
+      [
+        { id: 3, title: "Call mom" },
+        { id: 4, title: "Fix bug" },
+      ]
     )
     deepStrictEqual(
       await k.findMany("users", {
-        fields: ["name"],
+        fields: ["id", "name"],
         orderBy: { id: "asc" },
         limit: Infinity,
       }),
-      [{ name: "Ada" }, { name: "Grace" }, { name: "Linus" }]
+      [
+        { id: 1, name: "Ada" },
+        { id: 2, name: "Grace" },
+        { id: 3, name: "Linus" },
+      ]
     )
   })
 
   test("given [Read one row] should [return its results]", async () => {
     strictEqual(
-      await k.findOne("todos", { fields: ["title"], where: { owner_id: 3 } }),
+      await k.findOne("todos", {
+        fields: ["id", "title"],
+        where: { owner_id: 3 },
+      }),
       undefined
     )
     deepStrictEqual(
       await k.getOne("todos", {
-        fields: ["title"],
+        fields: ["id", "title"],
         where: { id: 4 },
-        include: { owner: { fields: ["name"] } },
+        include: { owner: { fields: ["id", "name"] } },
       }),
-      { title: "Fix bug", owner: { name: "Grace" } }
+      { id: 4, title: "Fix bug", owner: { id: 2, name: "Grace" } }
     )
   })
 
@@ -283,7 +293,9 @@ describe("README :: How to :: valid", () => {
       [{ id: 3, status: "approved" }]
     )
     strictEqual(
-      await k.deleteMany("comments", { where: { author: { name: "Linus" } } }),
+      await k.deleteMany("comments", {
+        where: { author: { name: "Linus" } },
+      }),
       2
     )
   })
@@ -318,11 +330,11 @@ describe("README :: How to :: valid", () => {
 
     deepStrictEqual(
       await k.findMany("comments", {
-        fields: ["body"],
+        fields: ["id", "body"],
         where: { todo_id: todo.id },
         limit: 10,
       }),
-      [{ body: "On it" }]
+      [{ id: 8, body: "On it" }]
     )
   })
 
@@ -342,10 +354,10 @@ describe("README :: How to :: valid", () => {
         limit: 10,
         include: {
           comments: {
-            fields: ["body"],
+            fields: ["id", "body"],
             orderBy: { created_at: "desc" },
             limit: 2,
-            include: { author: { fields: ["name"] } },
+            include: { author: { fields: ["id", "name"] } },
           },
         },
       })
@@ -354,14 +366,14 @@ describe("README :: How to :: valid", () => {
       {
         id: 3,
         title: "Call mom",
-        comments: [{ body: "Say hi", author: { name: "Grace" } }],
+        comments: [{ id: 4, body: "Say hi", author: { id: 2, name: "Grace" } }],
       },
       {
         id: 1,
         title: "Buy milk",
         comments: [
-          { body: "Spam", author: { name: "Linus" } },
-          { body: "Yes, oat", author: { name: "Ada" } },
+          { id: 3, body: "Spam", author: { id: 3, name: "Linus" } },
+          { id: 2, body: "Yes, oat", author: { id: 1, name: "Ada" } },
         ],
       },
     ]
@@ -385,22 +397,41 @@ describe("README :: How to :: valid", () => {
       },
     } satisfies Model<"comments">
 
-    const documentK = buildK({ db: k.db, models: [commentsModel] })
+    const tagsModel = {
+      table: "tags",
+      primaryKey: "slug",
+    } satisfies Model<"tags">
+
+    const documentK = buildK({
+      db: k.db,
+      models: [commentsModel, tagsModel],
+    })
 
     deepStrictEqual(
       await documentK.findMany("comments", {
-        fields: ["body"],
+        fields: ["id", "body"],
         where: { todo_id: 4 },
         orderBy: { id: "asc" },
         limit: 10,
         include: {
-          tags: { fields: ["name"], orderBy: { name: "asc" }, limit: 5 },
+          tags: {
+            fields: ["slug", "name"],
+            orderBy: { name: "asc" },
+            limit: 5,
+          },
         },
       }),
       [
-        { body: "Which bug?", tags: [{ name: "Bug" }, { name: "Question" }] },
-        { body: "The login one", tags: [{ name: "Bug" }] },
-        { body: "Fixed it", tags: [] },
+        {
+          id: 5,
+          body: "Which bug?",
+          tags: [
+            { slug: "bug", name: "Bug" },
+            { slug: "question", name: "Question" },
+          ],
+        },
+        { id: 6, body: "The login one", tags: [{ slug: "bug", name: "Bug" }] },
+        { id: 7, body: "Fixed it", tags: [] },
       ]
     )
   })
@@ -422,10 +453,10 @@ describe("README :: How to :: valid", () => {
 
     deepStrictEqual(
       await documentK.findOne("todos", {
-        fields: ["title", "meta"],
+        fields: ["id", "title", "meta"],
         where: { id: 3 },
       }),
-      { title: "Call mom", meta: { labels: ["family", "home"] } }
+      { id: 3, title: "Call mom", meta: { labels: ["family", "home"] } }
     )
   })
 
@@ -439,10 +470,14 @@ describe("README :: How to :: valid", () => {
       await k.include("todos", {
         rows,
         include: {
-          comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+          comments: {
+            fields: ["id", "body"],
+            orderBy: { id: "asc" },
+            limit: 1,
+          },
         },
       }),
-      [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
+      [{ id: 4, title: "Fix bug", comments: [{ id: 5, body: "Which bug?" }] }]
     )
   })
 
@@ -542,9 +577,9 @@ describe("README :: How to :: valid", () => {
 
     await k.findMany("todos", {
       label: "feed/list",
-      fields: ["title"],
+      fields: ["id", "title"],
       limit: 10,
-      include: { comments: { fields: ["body"], limit: 3 } },
+      include: { comments: { fields: ["id", "body"], limit: 3 } },
     })
 
     deepStrictEqual(
@@ -574,7 +609,7 @@ describe("README :: How to :: valid", () => {
     const log = t.mock.method(console, "log", () => undefined)
 
     try {
-      await k.getOne("users", { fields: ["name"], where: { id: 9 } })
+      await k.getOne("users", { fields: ["id", "name"], where: { id: 9 } })
     } catch (error) {
       if (!(error instanceof KNotFoundError)) throw error
 

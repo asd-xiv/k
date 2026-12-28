@@ -41,7 +41,9 @@ const commentsModel = {
   },
 } satisfies Model<"comments">
 
-const k = buildK({ db, models: [todosModel, commentsModel] })
+const tagsModel = { table: "tags", primaryKey: "slug" } satisfies Model<"tags">
+
+const k = buildK({ db, models: [todosModel, commentsModel, tagsModel] })
 ```
 
 Model relations are plain objects. No classes, no decorators. `k.db` is your
@@ -59,10 +61,10 @@ await k.findMany("todos", {
   limit: 10,
   include: {
     comments: {
-      fields: ["body"],
+      fields: ["id", "body"],
       orderBy: { created_at: "desc" },
       limit: 3,
-      include: { author: { fields: ["name"] } },
+      include: { author: { fields: ["id", "name"] } },
     },
   },
 })
@@ -70,8 +72,9 @@ await k.findMany("todos", {
 //   id: number
 //   title: string
 //   comments: {
+//     id: number
 //     body: string
-//     author: { name: string } | null
+//     author: { id: number; name: string } | null
 //   }[]
 // }[]
 ```
@@ -92,8 +95,9 @@ await k.updateMany("todos", {
 // every todo
 ```
 
-Each read and write names the columns it returns, and each read of many rows a
-`limit`. A missing value throws, instead of matching every row
+Each read and write names the columns it returns, the primary key among them,
+and each read of many rows a `limit`. A missing value throws, instead of
+matching every row
 
 **🧭 Complete and actionable errors**
 
@@ -211,23 +215,23 @@ await k.findMany("todos", {
   limit: 10, // Infinity reads every row
   offset: 20,
   include: {
-    owner: { fields: ["name"] },
-    comments: { fields: ["body"], orderBy: { created_at: "desc" }, limit: 3 }, // 3 per todo
+    owner: { fields: ["id", "name"] },
+    comments: { fields: ["id", "body"], orderBy: { created_at: "desc" }, limit: 3 }, // 3 per todo
   },
 })
-// => { id: number; title: string; owner: { name: string } | null; comments: { body: string }[] }[]
+// => { id: number; title: string; owner: { id: number; name: string } | null; comments: { id: number; body: string }[] }[]
 
-await k.findOne("todos", { fields: ["title"], where: { owner_id: 3 } }) // or undefined
-await k.getOne("todos", { fields: ["title"], where: { id: 3 } }) // or a KNotFoundError
+await k.findOne("todos", { fields: ["id", "title"], where: { owner_id: 3 } }) // or undefined
+await k.getOne("todos", { fields: ["id", "title"], where: { id: 3 } }) // or a KNotFoundError
 await k.count("comments", { where: { status: "pending" } }) // => number
 await k.exists("todos", { where: { status: "done" } }) // => boolean
 
 const rows = await k.db("todos").select("id").where("title", "like", "%bug%")
-await k.include("todos", { rows, include: { comments: { fields: ["body"], limit: 1 } } })
+await k.include("todos", { rows, include: { comments: { fields: ["id", "body"], limit: 1 } } })
 ```
 
-- Each read and each include requires `fields`. `findMany` and each `many`
-  include require a `limit`
+- Each read and each include requires `fields`, with the primary key of its
+  table. `findMany` and each `many` include require a `limit`
 - The rows `k.include` takes need the column each relation starts at
 
 **Filter**:
@@ -294,7 +298,7 @@ try {
 
 ```ts
 k.db.on("query-response", (rows, query) => log(query.queryContext?.k))
-await k.findMany("todos", { label: "feed/list", fields: ["title"], limit: 10 })
+await k.findMany("todos", { label: "feed/list", fields: ["id", "title"], limit: 10 })
 // logs { fn: "findMany", table: "todos", label: "feed/list" }
 ```
 
@@ -306,6 +310,10 @@ await k.findMany("todos", { label: "feed/list", fields: ["title"], limit: 10 })
 - Never set a `where` key to `undefined`, eg. from an unset parameter: it throws
   a `KValidationError`. Leave the key out, or pass `null`
 - Never name a relation after a column of its table
+- Junction tables must have their own `id` field, eg.
+  `comment_tags (id, comment_id, tag_slug)`. Other data, eg. an event, then
+  points to the link by its `id`, and `updateOne` and `deleteOne` find it
+  - Keep the pair of columns unique
 - Keep the `Tables` entry, the model and the types of each table in the folder
   of the feature that owns it, eg. `comments/comments.model.ts`, typed with
   `satisfies Model<"comments">`

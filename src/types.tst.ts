@@ -5,6 +5,7 @@ import type {
   Fields,
   Model,
   PickFromTable,
+  PrimaryKeyOf,
   Where,
 } from "./types.ts"
 import type { Todo } from "#example/src/todos/todos.model.ts"
@@ -84,7 +85,12 @@ describe("types :: Model :: invalid", () => {
 
 // A function that infers `F` from `fields`, as each read and write does
 declare const toFields: <const F extends ColumnName<"todos">>(
-  fields: Fields<"todos", F>
+  fields: Fields<"todos", F, "id">
+) => F
+
+// The same, for a table without an `id`, and without a model
+declare const toTagFields: <const F extends ColumnName<"tags">>(
+  fields: Fields<"tags", F, PrimaryKeyOf<[], "tags">>
 ) => F
 
 describe("types :: Fields :: valid", () => {
@@ -100,9 +106,16 @@ describe("types :: Fields :: valid", () => {
 })
 
 describe("types :: Fields :: invalid", () => {
-  test("given [an empty array] should [fail]", () => {
-    // @ts-expect-error Property '0' is missing in type '[]'
+  test("given [no primary key, or an empty array] should [fail, and name the key]", () => {
+    // @ts-expect-error is not assignable to type '"fields must name the primary key 'id'"'
+    toFields(["title"])
+    // @ts-expect-error is not assignable to type '"fields must name the primary key 'id'"'
     toFields([])
+  })
+
+  test("given [a table without an id, or a model that names its key] should [fail, and ask for the model]", () => {
+    // @ts-expect-error is not assignable to type '"the model of 'tags' must name its primaryKey"'
+    toTagFields(["slug"])
   })
 
   test("given [a typo after the first column] should [fail on the typo]", () => {

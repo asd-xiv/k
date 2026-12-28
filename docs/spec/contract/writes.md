@@ -14,6 +14,7 @@
 - `data` has the insert type of the table in `create` and `createMany`, and the
   update type in `updateOne` and `updateMany`
 - k writes only the keys `data` contains
+- `fields` must name the primary key of the table
 - The database sends back only the `fields` of each row, through `RETURNING`
 - Each function takes a `label` option, see [labels.md](labels.md)
 
@@ -56,7 +57,7 @@ await k.deleteMany("todos", {
 | `updateMany` or `deleteMany` with an empty `where`                                                                                                    | `KValidationError` |
 | `updateOne` or `deleteOne` with a `where` of other keys than the primary key, or a value other than a string, number, boolean, bigint, Date or Buffer | `KValidationError` |
 | a `batch` with a `size` other than a positive integer                                                                                                 | `KValidationError` |
-| no `fields`, or `fields` other than an array of at least one column name                                                                              | `KValidationError` |
+| no `fields`, or `fields` that is not an array of column names, or lacks the primary key                                                               | `KValidationError` |
 | `updateOne` or `deleteOne`, and no row has the id                                                                                                     | `KNotFoundError`   |
 
 - Each `KValidationError` throws before the first Batch

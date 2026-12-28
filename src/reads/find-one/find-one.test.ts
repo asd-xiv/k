@@ -17,11 +17,11 @@ describe("reads/find-one/find-one :: findOne :: valid", () => {
   test("given [a where and an orderBy] should [return the first row]", async () => {
     deepStrictEqual(
       await k.findOne("todos", {
-        fields: ["title"],
+        fields: ["id", "title"],
         where: { owner_id: 1 },
         orderBy: { created_at: "desc" },
       }),
-      { title: "Call mom" }
+      { id: 3, title: "Call mom" }
     )
   })
 

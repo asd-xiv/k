@@ -28,11 +28,11 @@ describe("reads/include/include :: include :: valid", () => {
       await k.include("todos", {
         rows: todos,
         include: {
-          comments: { fields: ["body"], limit: 10 },
+          comments: { fields: ["id", "body"], limit: 10 },
         },
       }),
       [
-        { id: 3, title: "Call mom", comments: [{ body: "Say hi" }] },
+        { id: 3, title: "Call mom", comments: [{ id: 4, body: "Say hi" }] },
         { id: 5, title: "Review PR", comments: [] },
       ]
     )
@@ -82,11 +82,13 @@ describe("reads/include/include :: include :: valid", () => {
           { id: 1, owner_id: 1 },
           { id: 4, owner_id: 2 },
         ],
-        include: { owner: { fields: ["name"], where: { name: "Grace" } } },
+        include: {
+          owner: { fields: ["id", "name"], where: { name: "Grace" } },
+        },
       }),
       [
         { id: 1, owner_id: 1, owner: null },
-        { id: 4, owner_id: 2, owner: { name: "Grace" } },
+        { id: 4, owner_id: 2, owner: { id: 2, name: "Grace" } },
       ]
     )
   })
@@ -106,14 +108,14 @@ describe("reads/include/include :: include :: valid", () => {
           rows: todos,
           include: {
             comments: {
-              fields: ["body"],
+              fields: ["id", "body"],
               where: { parent_id: null },
               orderBy: { id: "asc" },
               limit: 10,
               include: {
-                author: { fields: ["name"] },
+                author: { fields: ["id", "name"] },
                 replies: {
-                  fields: ["body"],
+                  fields: ["id", "body"],
                   orderBy: { id: "asc" },
                   limit: 10,
                 },
@@ -126,20 +128,30 @@ describe("reads/include/include :: include :: valid", () => {
             id: 1,
             comments: [
               {
+                id: 1,
                 body: "Oat milk?",
-                author: { name: "Grace" },
-                replies: [{ body: "Yes, oat" }],
+                author: { id: 2, name: "Grace" },
+                replies: [{ id: 2, body: "Yes, oat" }],
               },
-              { body: "Spam", author: { name: "Linus" }, replies: [] },
+              {
+                id: 3,
+                body: "Spam",
+                author: { id: 3, name: "Linus" },
+                replies: [],
+              },
             ],
           },
           {
             id: 4,
             comments: [
               {
+                id: 5,
                 body: "Which bug?",
-                author: { name: "Ada" },
-                replies: [{ body: "The login one" }, { body: "Fixed it" }],
+                author: { id: 1, name: "Ada" },
+                replies: [
+                  { id: 6, body: "The login one" },
+                  { id: 7, body: "Fixed it" },
+                ],
               },
             ],
           },
@@ -161,12 +173,16 @@ describe("reads/include/include :: include :: valid", () => {
           .where("todo_id", 4)
           .orderBy("id"),
         include: {
-          tags: { fields: ["name"], orderBy: { slug: "asc" }, limit: 1 },
+          tags: {
+            fields: ["slug", "name"],
+            orderBy: { slug: "asc" },
+            limit: 1,
+          },
         },
       }),
       [
-        { id: 5, tags: [{ name: "Bug" }] },
-        { id: 6, tags: [{ name: "Bug" }] },
+        { id: 5, tags: [{ slug: "bug", name: "Bug" }] },
+        { id: 6, tags: [{ slug: "bug", name: "Bug" }] },
         { id: 7, tags: [] },
       ]
     )
@@ -202,16 +218,20 @@ describe("reads/include/include :: include :: valid", () => {
       await k.include("users", {
         rows: [{ id: 1 }],
         include: {
-          todos: { fields: ["meta"], orderBy: { id: "asc" }, limit: Infinity },
+          todos: {
+            fields: ["id", "meta"],
+            orderBy: { id: "asc" },
+            limit: Infinity,
+          },
         },
       }),
       [
         {
           id: 1,
           todos: [
-            { meta: { labels: ["home"] } },
-            { meta: null },
-            { meta: { labels: ["family", "home"] } },
+            { id: 1, meta: { labels: ["home"] } },
+            { id: 2, meta: null },
+            { id: 3, meta: { labels: ["family", "home"] } },
           ],
         },
       ]
@@ -246,9 +266,9 @@ describe("reads/include/include :: include :: edge", () => {
     deepStrictEqual(
       await k.include("todos", {
         rows: todos,
-        include: { owner: { fields: ["name"] } },
+        include: { owner: { fields: ["id", "name"] } },
       }),
-      todos.map(todo => ({ ...todo, owner: { name: "Grace" } }))
+      todos.map(todo => ({ ...todo, owner: { id: 2, name: "Grace" } }))
     )
   })
 
@@ -261,10 +281,10 @@ describe("reads/include/include :: include :: edge", () => {
       await k.include("todos", {
         rows: [new Row()],
         include: {
-          comments: { fields: ["body"], limit: 10 },
+          comments: { fields: ["id", "body"], limit: 10 },
         },
       }),
-      [{ id: 3, comments: [{ body: "Say hi" }] }]
+      [{ id: 3, comments: [{ id: 4, body: "Say hi" }] }]
     )
   })
 
@@ -273,9 +293,9 @@ describe("reads/include/include :: include :: edge", () => {
       await k.include("todos", {
         // @ts-expect-error An id as node-postgres returns a bigint
         rows: [{ id: "3" }],
-        include: { comments: { fields: ["body"], limit: 10 } },
+        include: { comments: { fields: ["id", "body"], limit: 10 } },
       }),
-      [{ id: "3", comments: [{ body: "Say hi" }] }]
+      [{ id: "3", comments: [{ id: 4, body: "Say hi" }] }]
     )
   })
 
@@ -285,9 +305,9 @@ describe("reads/include/include :: include :: edge", () => {
         await k.include("todos", {
           rows: [{ id: 4, owner_id: 2 }],
           // @ts-expect-error A limit from outside the types
-          include: { owner: { fields: ["name"], limit } },
+          include: { owner: { fields: ["id", "name"], limit } },
         }),
-        [{ id: 4, owner_id: 2, owner: { name: "Grace" } }]
+        [{ id: 4, owner_id: 2, owner: { id: 2, name: "Grace" } }]
       )
     }
   })
@@ -327,7 +347,7 @@ describe("reads/include/include :: include :: invalid", () => {
       k.include("todos", {
         // @ts-expect-error Rows without `id`
         rows: todos,
-        include: { comments: { fields: ["body"], limit: 10 } },
+        include: { comments: { fields: ["id", "body"], limit: 10 } },
       }),
       {
         name: "KValidationError",
@@ -342,7 +362,7 @@ describe("reads/include/include :: include :: invalid", () => {
       k.include("todos", {
         // @ts-expect-error An id from outside the types
         rows: [{ id: 1 }, { id: { gt: 1 } }],
-        include: { comments: { fields: ["body"], limit: 10 } },
+        include: { comments: { fields: ["id", "body"], limit: 10 } },
       }),
       {
         name: "KValidationError",

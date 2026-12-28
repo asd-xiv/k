@@ -27,7 +27,7 @@ describe("reads/utils/to-read-plan :: toReadPlan :: valid", () => {
           comments: {
             fields: ["id"],
             limit: 3,
-            include: { author: { fields: ["name"] } },
+            include: { author: { fields: ["id", "name"] } },
           },
         },
       },
@@ -158,20 +158,30 @@ describe("reads/utils/to-read-plan :: toReadPlan :: invalid", () => {
     )
   })
 
-  test("given [empty fields] should [throw a KValidationError naming the fields of the table]", () => {
-    throws(
-      () =>
-        toReadPlan(
-          context,
-          "todos",
-          { fields: [], limit: 10 },
-          { fn: "findMany" }
-        ),
-      {
-        name: "KValidationError",
-        message: /the fields of 'todos' must be/,
-      }
-    )
+  test("given [fields without the primary key, of the table or of an include] should [throw a KValidationError naming the read and its key]", () => {
+    for (const [table, options, message] of [
+      [
+        "todos",
+        { fields: ["title"] },
+        "@asd14/k/findMany: the fields of 'todos' must name the primary key 'id', got [\"title\"]",
+      ],
+      [
+        "comments",
+        { fields: ["id"], include: { tags: { fields: ["name"], limit: 1 } } },
+        "@asd14/k/findMany: the fields of 'comments.tags' must name the primary key 'slug', got [\"name\"]",
+      ],
+    ] as const) {
+      throws(
+        () =>
+          toReadPlan(
+            context,
+            table,
+            { ...options, limit: 10 },
+            { fn: "findMany" }
+          ),
+        { name: "KValidationError", message }
+      )
+    }
   })
 
   test("given [no limit] should [throw a KValidationError naming the limit of the table]", () => {
@@ -248,19 +258,6 @@ describe("reads/utils/to-read-plan :: toReadPlan :: invalid", () => {
         name: "KValidationError",
         message: /the limit of 'comments\.replies'/,
       }
-    )
-  })
-
-  test("given [an include without fields] should [throw a KValidationError naming the fields of the include]", () => {
-    throws(
-      () =>
-        toReadPlan(
-          context,
-          "todos",
-          { fields: ["id"], limit: 10, include: { owner: { limit: 1 } } },
-          { fn: "findMany" }
-        ),
-      { name: "KValidationError", message: /the fields of 'todos\.owner'/ }
     )
   })
 })

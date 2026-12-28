@@ -57,15 +57,22 @@ await k.createMany("comments", {
 // => [{ id: 1 }, { id: 2 }]
 
 await k.findMany("todos", {
-  fields: ["title"],
+  fields: ["id", "title"],
   where: { comments: { some: { author: { name: "Ada" } } } },
   limit: 10,
   include: {
-    owner: { fields: ["name"] },
-    comments: { fields: ["body"], orderBy: { id: "desc" }, limit: 1 },
+    owner: { fields: ["id", "name"] },
+    comments: { fields: ["id", "body"], orderBy: { id: "desc" }, limit: 1 },
   },
 })
-// => [{ title: "Ship k", owner: { name: "Ada" }, comments: [{ body: "Done" }] }]
+// => [
+//   {
+//     id: 1,
+//     title: "Ship k",
+//     owner: { id: 1, name: "Ada" },
+//     comments: [{ id: 2, body: "Done" }],
+//   },
+// ]
 
 await k.findOne("todos", { fields: ["id"], where: { id: 7 } })
 // => undefined
@@ -77,9 +84,9 @@ await k.getOne("todos", { fields: ["id"], where: { id: 7 } })
 const rows = await k.db("todos").select("id").where("title", "like", "Ship%")
 await k.include("todos", {
   rows,
-  include: { comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 5 } },
+  include: { comments: { fields: ["id", "body"], orderBy: { id: "asc" }, limit: 5 } },
 })
-// => [{ id: 1, comments: [{ body: "On it" }, { body: "Done" }] }]
+// => [{ id: 1, comments: [{ id: 1, body: "On it" }, { id: 2, body: "Done" }] }]
 
 await k.count("comments", { where: { todo_id: 1 } })
 // => 2

@@ -11,9 +11,9 @@ describe("writes/update-one/update-one :: updateOne :: valid", () => {
       await k.updateOne("tags", {
         where: { slug: "bug" },
         data: { name: "Bugs" },
-        fields: ["name"],
+        fields: ["slug", "name"],
       })
-    ).type.toBe<{ name: string }>()
+    ).type.toBe<{ slug: string; name: string }>()
   })
 })
 
@@ -23,7 +23,7 @@ describe("writes/update-one/update-one :: updateOne :: invalid", () => {
       // @ts-expect-error Object literal may only specify known properties, and 'name' does not exist in type 'Pick<Tag, "slug">'
       where: { name: "Bug" },
       data: { name: "Bugs" },
-      fields: ["name"],
+      fields: ["slug", "name"],
     })
   })
 })

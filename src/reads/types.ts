@@ -1,11 +1,12 @@
 import type { Simplify } from "@asd14/m/types"
 
 import type {
+  CheckFields,
   CheckOrderBy,
   CheckWhere,
   ColumnName,
   Fields,
-  FirstField,
+  PrimaryKeyOf,
   Models,
   NoKeys,
   OrderBy,
@@ -27,7 +28,7 @@ type FindManyOptions<
   F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
-  fields: Fields<T, F>
+  fields: Fields<T, F, PrimaryKeyOf<M, T>>
   where?: Where<M, T>
   orderBy?: OrderBy<T>
   /** The most rows to read. `Infinity` reads them all */
@@ -43,7 +44,7 @@ type FindOneOptions<
   F extends ColumnName<T> = ColumnName<T>,
   I = Include<M, T>,
 > = {
-  fields: Fields<T, F>
+  fields: Fields<T, F, PrimaryKeyOf<M, T>>
   where?: Where<M, T>
   orderBy?: OrderBy<T>
   include?: I
@@ -51,7 +52,7 @@ type FindOneOptions<
 
 /** The options of each `one` include */
 type OneIncludeOptions<M extends Models, T extends TableName> = {
-  fields: Fields<T>
+  fields: readonly ColumnName<T>[]
   where?: Where<M, T>
   include?: Include<M, T>
 }
@@ -66,7 +67,11 @@ type IncludeOptions<M extends Models, R> = R extends {
 
 /**
  * The relations to read with each row, by name. Each takes the options of a
- * read, to any depth
+ * read, to any depth.
+ *
+ * TypeScript cannot tell which relations and fields a variable typed `Include`
+ * names, so only the runtime checks its primary keys. Write it with
+ * `as const satisfies Include<…>` to keep every check
  */
 type Include<M extends Models, T extends TableName> = {
   readonly [A in keyof RelationsOf<M, T>]?: IncludeOptions<
@@ -101,14 +106,15 @@ type Result<M extends Models, T extends TableName, O> = Simplify<
 >
 
 /**
- * The columns of `T` that the relations in `I` link by. `never` on a typo in
- * `I`, so TypeScript reports the typo, not the rows. Also `never` on an `I`
- * typed `Include`, so only the runtime checks its rows
+ * The columns of `T` that the relations in `I` link by, or its primary key when
+ * TypeScript cannot tell the relations: on a typo in `I`, or an `I` typed
+ * `Include`. TypeScript then reports a typo where it is, and the rows only when
+ * they lack the primary key
  */
 type LinkKeysOf<M extends Models, T extends TableName, I> = [
   Include<M, T>,
 ] extends [I]
-  ? never
+  ? PrimaryKeyOf<M, T>
   : {
       [A in keyof I & keyof RelationsOf<M, T>]: RelationsOf<M, T>[A] extends {
         on: readonly [infer S, ...unknown[]]
@@ -135,9 +141,7 @@ type CheckIncludeOptions<
       : P extends "include"
         ? CheckInclude<M, T, O[P]>
         : P extends "fields"
-          ? O[P] extends readonly []
-            ? FirstField<T>
-            : O[P]
+          ? O[P] & CheckFields<T, FieldsOf<O>, PrimaryKeyOf<M, T>>
           : P extends K
             ? O[P]
             : never
