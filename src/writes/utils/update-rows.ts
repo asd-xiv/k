@@ -1,7 +1,8 @@
 import type { Knex } from "knex"
 
-import { readModel } from "#self/context.ts"
+import { getModel } from "#self/context.ts"
 import type { Context, RuntimeRow } from "#self/context.ts"
+import type { KQueryContext } from "#self/utils/label-query.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 import { transformRow } from "#self/utils/transform-row.ts"
 
@@ -15,21 +16,20 @@ const updateRows = async (
   table: string,
   {
     fn,
+    label,
     query,
     data,
     fields,
-  }: {
-    /** The k function the caller called, for an error message */
-    fn: string
+  }: Pick<KQueryContext, "fn" | "label"> & {
     query: Knex.QueryBuilder
     data: object
     fields: readonly string[]
   }
 ): Promise<RuntimeRow[]> => {
-  const { readers, writers } = readModel(context, table)
+  const { readers, writers } = getModel(context, table)
   const rows = await queryRows(
     query.update(transformRow(writers, data)).returning(fields),
-    { fn }
+    { fn, table, label }
   )
 
   return rows.map(row => transformRow(readers, row))

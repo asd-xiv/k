@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, test } from "node:test"
 import type { Knex } from "knex"
 
 import { writeMatching } from "./write-matching.ts"
-import { buildTestContext, findQueryContexts } from "#self/_test-utils/setup.ts"
+import { buildTestContext } from "#self/_test-utils/setup.ts"
 import type { Context } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
@@ -23,7 +23,7 @@ const BATCH = { size: 4 }
 const findIds = async (query: Knex.QueryBuilder) => {
   const rows = await queryRows(
     query.clone().select("comments.id").orderBy("comments.id"),
-    { fn: "updateMany" }
+    { fn: "updateMany", table: "comments" }
   )
 
   return rows.map(row => row["id"])
@@ -102,31 +102,6 @@ describe("writes/utils/write-matching :: writeMatching :: valid", () => {
       [[6, 7]]
     )
     deepStrictEqual(failed, [[1, 2, 3, 5]])
-  })
-
-  test("given [a label and a batch] should [put the call in the query of the ids, and in the query of each batch]", async () => {
-    const call = {
-      fn: "updateMany",
-      table: "comments",
-      label: "comments/close",
-    }
-
-    deepStrictEqual(
-      await findQueryContexts(context.db, () =>
-        writeMatching(
-          context,
-          "comments",
-          {
-            fn: "updateMany",
-            label: "comments/close",
-            where: WHERE,
-            batch: BATCH,
-          },
-          findIds
-        )
-      ),
-      [call, call, call]
-    )
   })
 })
 

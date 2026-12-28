@@ -8,7 +8,7 @@ import type { KDialect, Sort } from "./index.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
-const CALL = { fn: "findMany" }
+const CALL = { fn: "findMany", table: "comments" }
 
 // A dialect can pick another function for each kind of include. Each one makes
 // the same promises

@@ -1,6 +1,6 @@
 import { getId } from "../utils/get-id.ts"
 import { updateRows } from "../utils/update-rows.ts"
-import { readModel } from "#self/context.ts"
+import { getModel } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 import { KNotFoundError } from "#self/k-error.ts"
 import type {
@@ -16,7 +16,6 @@ import type {
 } from "#self/types.ts"
 import { formatKey } from "#self/utils/format-key.ts"
 import { getFields } from "#self/utils/get-fields.ts"
-import { labelQuery } from "#self/utils/label-query.ts"
 
 const buildUpdateOne =
   <M extends Models>(context: Context) =>
@@ -34,16 +33,13 @@ const buildUpdateOne =
       fields: Fields<T, F>
     } & CallOptions
   ): Promise<PickFromTable<T, F>> => {
-    const { primaryKey } = readModel(context, table)
+    const { primaryKey } = getModel(context, table)
     const id = getId(primaryKey, where, { fn: "updateOne", table })
     const columns = getFields(fields, { fn: "updateOne", name: table })
     const [row] = await updateRows(context, table, {
       fn: "updateOne",
-      query: labelQuery(context.db(table).where(primaryKey, id), {
-        fn: "updateOne",
-        table,
-        label,
-      }),
+      label,
+      query: context.db(table).where(primaryKey, id),
       data,
       fields: columns,
     })

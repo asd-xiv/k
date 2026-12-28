@@ -1,3 +1,4 @@
+import { deleteRows } from "../utils/delete-rows.ts"
 import type { BatchOptions } from "../utils/run-batches.ts"
 import { writeMatching } from "../utils/write-matching.ts"
 import type { Context } from "#self/context.ts"
@@ -28,11 +29,7 @@ const buildDeleteMany =
       context,
       table,
       { fn: "deleteMany", label, where, batch },
-      async query => {
-        const count: unknown = await query.delete()
-
-        return Number(count)
-      }
+      deleteRows
     )
 
     return counts.reduce((total, count) => total + count, 0)

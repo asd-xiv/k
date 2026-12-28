@@ -61,9 +61,7 @@ const buildInclude =
       }
     }
 
-    const withIncludes = await runIncludePlans(includes, runtimeRows, {
-      fn: "include",
-    })
+    const withIncludes = await runIncludePlans(includes, runtimeRows)
 
     // k builds each row from the caller's row and `include`, the shape
     // `IncludedOf` declares, which TypeScript cannot follow

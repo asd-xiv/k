@@ -16,10 +16,9 @@ import { RANK, toRank } from "./to-rank.ts"
  *   limit: 10,
  *   offset: 0,
  * })
+ *
  * @see {@link limitByJoin} to stop at the last row it keeps of each group, on a
  *   database with lateral joins
- *
- * @see {@link limitByJoin} for a query that stops at the last row it keeps
  */
 const limitByWindowFn: LimitPerGroupFn = (
   db,

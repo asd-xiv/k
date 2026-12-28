@@ -16,7 +16,7 @@ before(async () => {
 after(() => context.db.destroy())
 
 describe("reads/utils/to-read-plan :: toReadPlan :: valid", () => {
-  test("given [a label and nested includes] should [put the call in each query, and the path of each include in its query]", () => {
+  test("given [a label and nested includes] should [plan each query with its call, and the path of its include]", () => {
     const plan = toReadPlan(
       context,
       "todos",
@@ -37,28 +37,20 @@ describe("reads/utils/to-read-plan :: toReadPlan :: valid", () => {
     const [author] = comments?.includes ?? []
 
     deepStrictEqual(
+      [plan.call, comments?.call, author?.call],
       [
-        plan.query.queryContext(),
-        comments?.toQuery([1]).queryContext(),
-        author?.toQuery([1]).queryContext(),
-      ],
-      [
-        { k: { fn: "findMany", table: "todos", label: "feed/list" } },
+        { fn: "findMany", table: "todos", label: "feed/list" },
         {
-          k: {
-            fn: "findMany",
-            table: "todos",
-            include: "comments",
-            label: "feed/list",
-          },
+          fn: "findMany",
+          table: "todos",
+          include: "comments",
+          label: "feed/list",
         },
         {
-          k: {
-            fn: "findMany",
-            table: "todos",
-            include: "comments.author",
-            label: "feed/list",
-          },
+          fn: "findMany",
+          table: "todos",
+          include: "comments.author",
+          label: "feed/list",
         },
       ]
     )

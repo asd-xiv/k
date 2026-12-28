@@ -21,7 +21,7 @@ const findRanks = async (options: Parameters<typeof toRank>[1]) => {
       .select("id", toRank(db, options))
       .whereIn("id", [1, 2, 5, 6])
       .orderBy("id"),
-    { fn: "findMany" }
+    { fn: "findMany", table: "comments" }
   )
 
   return rows.map(row => [Number(row["id"]), Number(row["k_rank"])])

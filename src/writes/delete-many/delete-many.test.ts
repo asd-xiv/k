@@ -36,15 +36,18 @@ describe("writes/delete-many/delete-many :: deleteMany :: valid", () => {
     )
   })
 
-  test("given [a label] should [put the call and the label in its query]", async () => {
+  test("given [a label and a batch] should [put the call in the query of the ids, and in the query of each batch]", async () => {
+    const call = { fn: "deleteMany", table: "comments", label: "spam/purge" }
+
     deepStrictEqual(
       await findQueryContexts(k.db, () =>
         k.deleteMany("comments", {
           label: "spam/purge",
           where: { id: { not: [1, 5, 6] } },
+          batch: { size: 2 },
         })
       ),
-      [{ fn: "deleteMany", table: "comments", label: "spam/purge" }]
+      [call, call, call]
     )
   })
 })

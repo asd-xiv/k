@@ -29,8 +29,7 @@ type IncludeRead = Readonly<{
  */
 const queryIncludes = (
   includes: readonly IncludePlan[],
-  parents: readonly RuntimeRow[],
-  { fn }: { fn: string }
+  parents: readonly RuntimeRow[]
 ): Promise<IncludeRead[]> =>
   Promise.all(
     includes.map(async include => {
@@ -42,12 +41,12 @@ const queryIncludes = (
         return { include, rowsByLink: new Map(), includeReads: [] }
       }
 
-      const rows = await queryRows(include.toQuery(values), { fn })
+      const rows = await queryRows(include.toQuery(values), include.call)
 
       return {
         include,
         rowsByLink: Map.groupBy(rows, row => formatKey(row[LINK])),
-        includeReads: await queryIncludes(include.includes, rows, { fn }),
+        includeReads: await queryIncludes(include.includes, rows),
       }
     })
   )
@@ -93,10 +92,8 @@ const toRow = (
  * Run a read plan, and return each row with only its fields and its includes
  */
 const runReadPlan = async (plan: ReadPlan): Promise<RuntimeRow[]> => {
-  const rows = await queryRows(plan.query, { fn: plan.fn })
-  const includeReads = await queryIncludes(plan.includes, rows, {
-    fn: plan.fn,
-  })
+  const rows = await queryRows(plan.query, plan.call)
+  const includeReads = await queryIncludes(plan.includes, rows)
 
   return rows.map(row => toRow(plan, row, includeReads))
 }
@@ -107,10 +104,9 @@ const runReadPlan = async (plan: ReadPlan): Promise<RuntimeRow[]> => {
  */
 const runIncludePlans = async (
   includes: readonly IncludePlan[],
-  rows: readonly RuntimeRow[],
-  { fn }: { fn: string }
+  rows: readonly RuntimeRow[]
 ): Promise<RuntimeRow[]> => {
-  const includeReads = await queryIncludes(includes, rows, { fn })
+  const includeReads = await queryIncludes(includes, rows)
 
   return rows.map(row =>
     toRow({ fields: Object.keys(row), readers: {} }, { ...row }, includeReads)

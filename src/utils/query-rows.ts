@@ -2,6 +2,8 @@ import { type } from "@asd14/m/any-value"
 import { isArray, isPlainObject } from "@asd14/m/type-guard"
 import type { Knex } from "knex"
 
+import { labelQuery } from "./label-query.ts"
+import type { KQueryContext } from "./label-query.ts"
 import { KError } from "#self/k-error.ts"
 
 /**
@@ -14,9 +16,9 @@ import { KError } from "#self/k-error.ts"
  */
 const queryRows = async (
   query: Knex.QueryBuilder,
-  { fn }: { fn: string }
+  call: KQueryContext
 ): Promise<Record<string, unknown>[]> => {
-  const rows: unknown = await query
+  const rows: unknown = await labelQuery(query, call)
 
   if (!isArray(rows) || !rows.every(isPlainObject)) {
     const got = isArray(rows)
@@ -24,7 +26,7 @@ const queryRows = async (
       : type(rows)
 
     throw new KError(
-      `@asd14/k/${fn}: knex must return the rows as an array of plain objects, got ${got}. Check postProcessResponse in the knex config`
+      `@asd14/k/${call.fn}: knex must return the rows as an array of plain objects, got ${got}. Check postProcessResponse in the knex config`
     )
   }
 

@@ -2,7 +2,6 @@ import type { Context } from "#self/context.ts"
 import type { CallOptions, Models, TableName, Where } from "#self/types.ts"
 import { applyWhere } from "#self/utils/apply-where.ts"
 import { getWhere } from "#self/utils/get-where.ts"
-import { labelQuery } from "#self/utils/label-query.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
 const buildCount =
@@ -18,10 +17,11 @@ const buildCount =
       applyWhere(context, query, table, getWhere(where, place), place)
     }
 
-    const [row] = await queryRows(
-      labelQuery(query.count({ count: "*" }), { fn: "count", table, label }),
-      { fn: "count" }
-    )
+    const [row] = await queryRows(query.count({ count: "*" }), {
+      fn: "count",
+      table,
+      label,
+    })
 
     // node-postgres returns a count as a string, since it can pass 2^53
     return Number(row?.["count"])

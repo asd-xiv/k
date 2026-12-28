@@ -21,7 +21,7 @@ const matchIds = async (table: string, where: object) => {
   const query = context.db(table).select(`${table}.id`).orderBy(`${table}.id`)
   const rows = await queryRows(
     applyWhere(context, query, table, where, { ...CALL, name: table }),
-    CALL
+    { ...CALL, table }
   )
 
   return rows.map(row => row["id"])
@@ -184,7 +184,7 @@ describe("utils/apply-where :: applyWhere :: valid", () => {
           ...CALL,
           name: "comments",
         }),
-        CALL
+        { ...CALL, table: "comments" }
       ),
       [{ id: 5 }]
     )

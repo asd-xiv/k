@@ -40,8 +40,11 @@ await k.findMany("todos", {
   and [writes.md](writes.md#contract)
 - k puts the call in the `queryContext` of each query of a Batch, and of the
   query that reads the ids of a batched `updateMany` or `deleteMany`
-- k puts nothing in the `queryContext` of a query an app sends through `k.db`,
-  or of a statement knex sends for a transaction, eg. `BEGIN` or `SAVEPOINT`
+- k puts nothing in the `queryContext` of:
+  - a query the app sends through `k.db`
+  - a statement knex sends for a transaction, eg. `BEGIN` or `SAVEPOINT`
+  - the `select 1` that checks a `k.transaction` whose callback caught a query
+    error
 - knex also passes the `queryContext` of each query to the app's
   `postProcessResponse`
 - k never puts the call in the SQL it sends

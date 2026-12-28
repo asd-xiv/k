@@ -69,7 +69,9 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
     )
   })
 
-  test("given [a label] should [put the call and the label in its query]", async () => {
+  test("given [a label and a batch] should [put the call in the query of the ids, and in the query of each batch]", async () => {
+    const call = { fn: "updateMany", table: "todos", label: "todos/close" }
+
     deepStrictEqual(
       await findQueryContexts(k.db, () =>
         k.updateMany("todos", {
@@ -77,9 +79,10 @@ describe("writes/update-many/update-many :: updateMany :: valid", () => {
           where: { comments: { some: { author_id: 3 } } },
           data: { status: "done" },
           fields: ["id"],
+          batch: { size: 1 },
         })
       ),
-      [{ fn: "updateMany", table: "todos", label: "todos/close" }]
+      [call, call, call]
     )
   })
 })

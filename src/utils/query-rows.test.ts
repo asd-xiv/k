@@ -4,9 +4,13 @@ import { after, before, describe, test } from "node:test"
 import type { Knex } from "knex"
 
 import { queryRows } from "./query-rows.ts"
-import { buildKnex, buildTestK } from "#self/_test-utils/setup.ts"
+import {
+  buildKnex,
+  buildTestK,
+  findQueryContexts,
+} from "#self/_test-utils/setup.ts"
 
-const CALL = { fn: "findMany" }
+const CALL = { fn: "findMany", table: "users" }
 
 let db: Knex
 
@@ -26,6 +30,22 @@ describe("utils/query-rows :: queryRows :: valid", () => {
         CALL
       ),
       [{ name: "Ada" }]
+    )
+  })
+
+  test("given [a call] should [put it in the queryContext of the query]", async () => {
+    const call = {
+      fn: "findMany",
+      table: "users",
+      include: "comments.author",
+      label: "feed/list",
+    }
+
+    deepStrictEqual(
+      await findQueryContexts(db, () =>
+        queryRows(db("users").select("id"), call)
+      ),
+      [call]
     )
   })
 })

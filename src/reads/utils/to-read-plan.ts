@@ -5,14 +5,13 @@ import type { Knex } from "knex"
 
 import { getPage } from "./get-page.ts"
 import { toSorts } from "./to-sorts.ts"
-import { readModel } from "#self/context.ts"
+import { getModel } from "#self/context.ts"
 import type { ColumnFn, Context, RuntimeRelation } from "#self/context.ts"
 import type { Sort } from "#self/dialects/index.ts"
 import { KValidationError } from "#self/k-error.ts"
 import { applyWhere } from "#self/utils/apply-where.ts"
 import { formatShape } from "#self/utils/format-shape.ts"
 import { getFields } from "#self/utils/get-fields.ts"
-import { labelQuery } from "#self/utils/label-query.ts"
 import type { KQueryContext } from "#self/utils/label-query.ts"
 
 /** The column that holds the parent key of each related row */
@@ -41,8 +40,7 @@ type ReadLevel = Readonly<{
 type ReadPlan = ReadLevel &
   Readonly<{
     query: Knex.QueryBuilder
-    /** The k function the caller called, for an error message */
-    fn: string
+    call: KQueryContext
   }>
 
 /** A read of a relation, checked and built, waiting for its parent rows */
@@ -54,9 +52,11 @@ type IncludePlan = ReadLevel &
     sourceKey: string
     /**
      * Build the query of the rows related to the values, the `sourceKey` of the
-     * parent rows. Each row holds the value it relates to in `klink`
+     * parent rows. Each row contains, in `klink`, the value it relates to
      */
     toQuery: (values: readonly Knex.Value[]) => Knex.QueryBuilder
+    /** The call, with the path of the include, eg. `comments.author` */
+    call: KQueryContext
   }>
 
 /**
@@ -103,7 +103,7 @@ const getRelation = (
   alias: string,
   { fn }: { fn: string }
 ): RuntimeRelation => {
-  const { relations } = readModel(context, table)
+  const { relations } = getModel(context, table)
   const relation = read(alias, relations)
 
   if (relation === undefined) {
@@ -149,9 +149,7 @@ const toBaseQuery = (
 }
 
 /**
- * Plan the read of each include of a table's rows, at any depth. k puts the
- * call in the `queryContext.k` of each query, with the path of its include,
- * eg. `comments.author`
+ * Plan the read of each include of a table's rows, at any depth
  *
  * @throws {KValidationError} On a relation the model lacks, or on wrong
  *   options of an include, at any depth
@@ -209,27 +207,25 @@ const toIncludePlans = (
       hasJunction: junction !== undefined,
     })
     const toQuery = (values: readonly Knex.Value[]): Knex.QueryBuilder =>
-      labelQuery(
-        isPaged
-          ? limitPerParent(context.db, query, {
-              groupBy: linkColumn,
-              values,
-              orderBy: sorts,
-              limit: page.limit,
-              offset: page.offset,
-            })
-          : query.clone().whereIn(linkColumn, values).orderBy(sorts),
-        includeCall
-      )
+      isPaged
+        ? limitPerParent(context.db, query, {
+            groupBy: linkColumn,
+            values,
+            orderBy: sorts,
+            limit: page.limit,
+            offset: page.offset,
+          })
+        : query.clone().whereIn(linkColumn, values).orderBy(sorts)
 
     return {
       fields: readOptions.fields,
-      readers: readModel(context, relation.table).readers,
+      readers: getModel(context, relation.table).readers,
       includes,
       alias,
       isMany: relation.isMany,
       sourceKey: relation.sourceKey,
       toQuery,
+      call: includeCall,
     }
   })
 
@@ -245,7 +241,7 @@ const toIncludePlans = (
  *   limit: 10,
  *   include: { comments: { fields: ["body"], limit: 3 } },
  * }, { fn: "findMany" })
- * // => { fn: "findMany", fields: ["title"], readers: {}, query, includes: [{ alias: "comments", … }] }
+ * // => { call: { fn: "findMany", table: "todos" }, fields: ["title"], readers: {}, query, includes: [{ alias: "comments", … }] }
  */
 const toReadPlan = (
   context: Context,
@@ -271,10 +267,10 @@ const toReadPlan = (
 
   return {
     fields: readOptions.fields,
-    readers: readModel(context, table).readers,
+    readers: getModel(context, table).readers,
     includes,
-    query: labelQuery(query, call),
-    fn,
+    query,
+    call,
   }
 }
 

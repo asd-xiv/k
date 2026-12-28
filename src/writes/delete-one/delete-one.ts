@@ -1,5 +1,6 @@
+import { deleteRows } from "../utils/delete-rows.ts"
 import { getId } from "../utils/get-id.ts"
-import { readModel } from "#self/context.ts"
+import { getModel } from "#self/context.ts"
 import type { Context } from "#self/context.ts"
 import { KNotFoundError } from "#self/k-error.ts"
 import type {
@@ -10,7 +11,6 @@ import type {
   TableName,
 } from "#self/types.ts"
 import { formatKey } from "#self/utils/format-key.ts"
-import { labelQuery } from "#self/utils/label-query.ts"
 
 const buildDeleteOne =
   <M extends Models>(context: Context) =>
@@ -21,14 +21,15 @@ const buildDeleteOne =
       label,
     }: { where: Pick<Selectable<T>, PrimaryKeyOf<M, T>> } & CallOptions
   ): Promise<void> => {
-    const { primaryKey } = readModel(context, table)
+    const { primaryKey } = getModel(context, table)
     const id = getId(primaryKey, where, { fn: "deleteOne", table })
-    const count: unknown = await labelQuery(
-      context.db(table).where(primaryKey, id),
-      { fn: "deleteOne", table, label }
-    ).delete()
+    const count = await deleteRows(context.db(table).where(primaryKey, id), {
+      fn: "deleteOne",
+      table,
+      label,
+    })
 
-    if (Number(count) === 0) {
+    if (count === 0) {
       throw new KNotFoundError(
         `@asd14/k/deleteOne: no '${String(table)}' row has ${primaryKey} '${formatKey(id)}'`
       )

@@ -228,13 +228,13 @@ const toRuntimeModels = ({
   return Object.fromEntries(runtimeModels)
 }
 
-/** Read a table's model, or the default model of a table without one */
-const readModel = (
+/** Get a table's model, or the default model of a table without one */
+const getModel = (
   { models }: Pick<Context, "models">,
   table: string
 ): RuntimeModel => read(table, models) ?? DEFAULT_MODEL
 
-export { readModel, toRuntimeModels }
+export { getModel, toRuntimeModels }
 export type {
   ColumnFn,
   Context,

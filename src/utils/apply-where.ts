@@ -4,7 +4,7 @@ import type { Knex } from "knex"
 
 import { formatShape } from "./format-shape.ts"
 import { isValue } from "./is-value.ts"
-import { readModel } from "#self/context.ts"
+import { getModel } from "#self/context.ts"
 import type { Context, RuntimeRelation } from "#self/context.ts"
 import { KValidationError } from "#self/k-error.ts"
 
@@ -99,7 +99,7 @@ const applyColumnWhere = (
  * Build the subquery of a relation's rows that link to a row of the outer
  * query. The related table takes the alias `related`, and the junction `via`
  */
-const buildExists = (
+const toRelatedQuery = (
   db: Knex,
   relation: RuntimeRelation,
   {
@@ -201,7 +201,7 @@ const applyWhere = (
     path?: string
   }
 ): Knex.QueryBuilder => {
-  const { relations } = readModel(context, table)
+  const { relations } = getModel(context, table)
 
   for (const [key, input] of Object.entries(where)) {
     const relation = read(key, relations)
@@ -217,7 +217,7 @@ const applyWhere = (
     const quantifier = isNone ? "none" : "some"
     const subquery = applyWhere(
       context,
-      buildExists(context.db, relation, {
+      toRelatedQuery(context.db, relation, {
         related,
         via: `k_via_${String(depth)}`,
         qualifier,

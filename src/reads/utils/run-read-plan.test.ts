@@ -181,7 +181,7 @@ describe("reads/utils/run-read-plan :: runIncludePlans :: edge", () => {
         { fn: "include", table: "k_files" }
       )
 
-      deepStrictEqual(await runIncludePlans(plans, rows, { fn: "include" }), [
+      deepStrictEqual(await runIncludePlans(plans, rows), [
         { ...rows[0], copies: [{ id: 1 }] },
         { ...rows[1], copies: [{ id: 2 }] },
       ])

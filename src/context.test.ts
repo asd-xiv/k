@@ -1,7 +1,7 @@
 import { deepStrictEqual, ok, strictEqual, throws } from "node:assert"
 import { describe, test } from "node:test"
 
-import { readModel, toRuntimeModels } from "./context.ts"
+import { getModel, toRuntimeModels } from "./context.ts"
 import { sqlite3 } from "./dialects/sqlite3/sqlite3.ts"
 import { KValidationError } from "./k-error.ts"
 
@@ -32,7 +32,7 @@ describe("context :: toRuntimeModels :: valid", () => {
       ],
     })
 
-    deepStrictEqual(readModel({ models }, "todos").relations, {
+    deepStrictEqual(getModel({ models }, "todos").relations, {
       owner: {
         isMany: false,
         table: "users",
@@ -46,7 +46,7 @@ describe("context :: toRuntimeModels :: valid", () => {
         targetKey: "todo_id",
       },
     })
-    deepStrictEqual(readModel({ models }, "comments").relations, {
+    deepStrictEqual(getModel({ models }, "comments").relations, {
       tags: {
         isMany: true,
         table: "tags",
@@ -67,8 +67,8 @@ describe("context :: toRuntimeModels :: valid", () => {
       models: [{ table: "todos" }, { table: "tags", primaryKey: "slug" }],
     })
 
-    strictEqual(readModel({ models }, "todos").primaryKey, "id")
-    strictEqual(readModel({ models }, "tags").primaryKey, "slug")
+    strictEqual(getModel({ models }, "todos").primaryKey, "id")
+    strictEqual(getModel({ models }, "tags").primaryKey, "slug")
   })
 
   test("given [transforms] should [call them once, with the name of the dialect]", () => {
@@ -101,7 +101,7 @@ describe("context :: toRuntimeModels :: valid", () => {
     const {
       readers: { meta: read },
       writers: { meta: write },
-    } = readModel({ models }, "todos")
+    } = getModel({ models }, "todos")
 
     ok(read && write)
     deepStrictEqual(read('{"labels":[]}'), { labels: [] })
@@ -236,10 +236,10 @@ describe("context :: toRuntimeModels :: invalid", () => {
   })
 })
 
-describe("context :: readModel :: edge", () => {
+describe("context :: getModel :: edge", () => {
   test("given [a table without a model] should [return a model with the id primary key and nothing else]", () => {
     deepStrictEqual(
-      readModel({ models: toRuntimeModels({ dialect: sqlite3 }) }, "users"),
+      getModel({ models: toRuntimeModels({ dialect: sqlite3 }) }, "users"),
       {
         primaryKey: "id",
         relations: {},
@@ -253,8 +253,8 @@ describe("context :: readModel :: edge", () => {
     const models = toRuntimeModels({ dialect: sqlite3 })
 
     deepStrictEqual(
-      readModel({ models }, "toString"),
-      readModel({ models }, "users")
+      getModel({ models }, "toString"),
+      getModel({ models }, "users")
     )
   })
 })

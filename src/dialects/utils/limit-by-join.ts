@@ -16,6 +16,7 @@ import { RANK, toRank } from "./to-rank.ts"
  *   limit: 10,
  *   offset: 0,
  * })
+ *
  * @see {@link limitByWindowFn} for a database without lateral joins, or a query
  *   that costs more to run once per group
  */

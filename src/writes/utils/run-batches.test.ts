@@ -8,7 +8,7 @@ import { buildTestK } from "#self/_test-utils/setup.ts"
 import { KValidationError } from "#self/k-error.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
-const CALL = { fn: "createMany" }
+const CALL = { fn: "createMany", table: "users" }
 
 let db: Knex
 

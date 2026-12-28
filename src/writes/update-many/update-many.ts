@@ -43,11 +43,12 @@ const buildUpdateMany =
       context,
       table,
       { fn: "updateMany", label, where, batch },
-      async query =>
+      async (query, { fn }) =>
         // The database returns the rows knex's `Tables` declares, which
         // TypeScript cannot follow
         (await updateRows(context, table, {
-          fn: "updateMany",
+          fn,
+          label,
           query,
           data,
           fields: columns,

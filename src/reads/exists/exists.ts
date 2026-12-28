@@ -2,7 +2,6 @@ import type { Context } from "#self/context.ts"
 import type { CallOptions, Models, TableName, Where } from "#self/types.ts"
 import { applyWhere } from "#self/utils/apply-where.ts"
 import { getWhere } from "#self/utils/get-where.ts"
-import { labelQuery } from "#self/utils/label-query.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
 const buildExists =
@@ -20,12 +19,8 @@ const buildExists =
       place
     )
     const rows = await queryRows(
-      labelQuery(query.select(context.db.raw("1 as k_exists")).limit(1), {
-        fn: "exists",
-        table,
-        label,
-      }),
-      { fn: "exists" }
+      query.select(context.db.raw("1 as k_exists")).limit(1),
+      { fn: "exists", table, label }
     )
 
     return rows.length !== 0
