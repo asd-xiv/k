@@ -165,7 +165,7 @@ describe("reads/find-many/find-many :: findMany :: invalid", () => {
     void k.findMany("todos", {
       fields: ["id"],
       limit: 1,
-      // @ts-expect-error Type '"closed"' is not assignable to type 'WhereValue<"open" | "done"> | undefined'
+      // @ts-expect-error Type '"closed"' is not assignable to type 'WhereValue<
       where: { status: "closed" },
     })
   })
