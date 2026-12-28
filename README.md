@@ -555,8 +555,7 @@ await k.findMany("todos", {
 ```
 
 - `include` is the path of relations the query reads, eg. `comments.author`
-- `k.include` takes a `label` too:
-  `k.include("todos", rows, include, { label: "feed/list" })`
+- Each read and write takes a `label` option
 - Record the duration in a metric in place of `console.log`, eg. a Prometheus
   histogram split by `fn`, `table` and `label`
 - knex never sends the `queryContext` to the database
@@ -748,8 +747,11 @@ that owns it:
 ```ts
 const rows = await k.db("todos").select("id", "title").where("title", "like", "%bug%")
 
-await k.include("todos", rows, {
-  comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+await k.include("todos", {
+  rows,
+  include: {
+    comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+  },
 })
 // => [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
 ```

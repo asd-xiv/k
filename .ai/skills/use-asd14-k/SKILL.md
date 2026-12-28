@@ -223,7 +223,7 @@ await k.count("comments", { where: { status: "pending" } }) // => number
 await k.exists("todos", { where: { status: "done" } }) // => boolean
 
 const rows = await k.db("todos").select("id").where("title", "like", "%bug%")
-await k.include("todos", rows, { comments: { fields: ["body"], limit: 1 } })
+await k.include("todos", { rows, include: { comments: { fields: ["body"], limit: 1 } } })
 ```
 
 - Each read and each include requires `fields`. `findMany` and each `many`

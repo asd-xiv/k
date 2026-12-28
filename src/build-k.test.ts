@@ -49,8 +49,11 @@ describe("build-k :: where :: invalid", () => {
         () => k.findOne("tags", { fields, where }),
         () => k.getOne("tags", { fields, where }),
         () =>
-          k.include("comments", [{ id: 1 }], {
-            tags: { fields, where, limit: 10 },
+          k.include("comments", {
+            rows: [{ id: 1 }],
+            include: {
+              tags: { fields, where, limit: 10 },
+            },
           }),
         () => k.count("tags", { where }),
         () => k.exists("tags", { where }),

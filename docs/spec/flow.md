@@ -75,8 +75,9 @@ await k.getOne("todos", { fields: ["id"], where: { id: 7 } })
 // { id: Number }
 
 const rows = await k.db("todos").select("id").where("title", "like", "Ship%")
-await k.include("todos", rows, {
-  comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 5 },
+await k.include("todos", {
+  rows,
+  include: { comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 5 } },
 })
 // => [{ id: 1, comments: [{ body: "On it" }, { body: "Done" }] }]
 

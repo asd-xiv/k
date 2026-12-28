@@ -2,17 +2,16 @@
 
 ## Contract
 
-| Function                        | Returns                                    |
-| :------------------------------ | :----------------------------------------- |
-| `findMany(table, options)`      | the rows that match                        |
-| `findOne(table, options)`       | the first row that matches, or `undefined` |
-| `getOne(table, options)`        | the first row that matches                 |
-| `include(table, rows, include)` | the rows, each with its Includes           |
-| `count(table, { where? })`      | the number of rows that match              |
-| `exists(table, { where })`      | whether a row matches                      |
+| Function                            | Returns                                    |
+| :---------------------------------- | :----------------------------------------- |
+| `findMany(table, options)`          | the rows that match                        |
+| `findOne(table, options)`           | the first row that matches, or `undefined` |
+| `getOne(table, options)`            | the first row that matches                 |
+| `include(table, { rows, include })` | the rows, each with its Includes           |
+| `count(table, { where? })`          | the number of rows that match              |
+| `exists(table, { where })`          | whether a row matches                      |
 
-- `count` and `exists` take a `label` option, and `include` takes it in a 4th
-  argument: `include(table, rows, include, { label })`, see
+- `include`, `count` and `exists` take a `label` option too, see
   [labels.md](labels.md)
 
 ### Options
@@ -47,13 +46,16 @@ await k.findMany("todos", {
 - A read runs one query for its table, and one per Include, whatever the number
   of rows
 
-### `include(table, rows, include)`
+### `include(table, { rows, include })`
 
 ```ts
 const rows = await k.db("todos").select("id", "title").where("title", "like", "%bug%")
 
-await k.include("todos", rows, {
-  comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+await k.include("todos", {
+  rows,
+  include: {
+    comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+  },
 })
 // => [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
 ```

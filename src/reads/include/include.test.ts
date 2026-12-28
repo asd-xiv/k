@@ -26,8 +26,11 @@ describe("reads/include/include :: include :: valid", () => {
       .orderBy("id")
 
     deepStrictEqual(
-      await k.include("todos", todos, {
-        comments: { fields: ["body"], limit: 10 },
+      await k.include("todos", {
+        rows: todos,
+        include: {
+          comments: { fields: ["body"], limit: 10 },
+        },
       }),
       [
         { id: 3, title: "Call mom", comments: [{ body: "Say hi" }] },
@@ -38,12 +41,15 @@ describe("reads/include/include :: include :: valid", () => {
 
   test("given [a limit and an offset on a many relation] should [page the related rows of each row]", async () => {
     deepStrictEqual(
-      await k.include("todos", await findTodos([1, 4]), {
-        comments: {
-          fields: ["id"],
-          orderBy: { id: "desc" },
-          limit: 1,
-          offset: 1,
+      await k.include("todos", {
+        rows: await findTodos([1, 4]),
+        include: {
+          comments: {
+            fields: ["id"],
+            orderBy: { id: "desc" },
+            limit: 1,
+            offset: 1,
+          },
         },
       }),
       [
@@ -55,12 +61,15 @@ describe("reads/include/include :: include :: valid", () => {
 
   test("given [a where on an include] should [attach only the related rows that match]", async () => {
     deepStrictEqual(
-      await k.include("todos", await findTodos([1]), {
-        comments: {
-          fields: ["id"],
-          where: { status: "approved" },
-          orderBy: { id: "asc" },
-          limit: 10,
+      await k.include("todos", {
+        rows: await findTodos([1]),
+        include: {
+          comments: {
+            fields: ["id"],
+            where: { status: "approved" },
+            orderBy: { id: "asc" },
+            limit: 10,
+          },
         },
       }),
       [{ id: 1, comments: [{ id: 1 }, { id: 2 }] }]
@@ -78,17 +87,20 @@ describe("reads/include/include :: include :: valid", () => {
 
     try {
       deepStrictEqual(
-        await k.include("todos", todos, {
-          comments: {
-            fields: ["body"],
-            where: { parent_id: null },
-            limit: 10,
-            include: {
-              author: { fields: ["name"] },
-              replies: {
-                fields: ["body"],
-                orderBy: { id: "asc" },
-                limit: 10,
+        await k.include("todos", {
+          rows: todos,
+          include: {
+            comments: {
+              fields: ["body"],
+              where: { parent_id: null },
+              limit: 10,
+              include: {
+                author: { fields: ["name"] },
+                replies: {
+                  fields: ["body"],
+                  orderBy: { id: "asc" },
+                  limit: 10,
+                },
               },
             },
           },
@@ -115,11 +127,16 @@ describe("reads/include/include :: include :: valid", () => {
 
   test("given [a relation through a junction] should [attach the related rows through it]", async () => {
     deepStrictEqual(
-      await k.include(
-        "comments",
-        await k.db("comments").select("id").where("todo_id", 4).orderBy("id"),
-        { tags: { fields: ["name"], orderBy: { slug: "asc" }, limit: 1 } }
-      ),
+      await k.include("comments", {
+        rows: await k
+          .db("comments")
+          .select("id")
+          .where("todo_id", 4)
+          .orderBy("id"),
+        include: {
+          tags: { fields: ["name"], orderBy: { slug: "asc" }, limit: 1 },
+        },
+      }),
       [
         { id: 5, tags: [{ name: "Bug" }] },
         { id: 6, tags: [{ name: "Bug" }] },
@@ -130,18 +147,17 @@ describe("reads/include/include :: include :: valid", () => {
 
   test("given [relations to the same table] should [attach the related rows, not the row itself]", async () => {
     deepStrictEqual(
-      await k.include(
-        "comments",
-        await k
+      await k.include("comments", {
+        rows: await k
           .db("comments")
           .select("id", "parent_id")
           .whereIn("id", [2, 5])
           .orderBy("id"),
-        {
+        include: {
           parent: { fields: ["id"] },
           replies: { fields: ["id"], orderBy: { id: "asc" }, limit: 10 },
-        }
-      ),
+        },
+      }),
       [
         { id: 2, parent_id: 1, parent: { id: 1 }, replies: [] },
         {
@@ -156,8 +172,11 @@ describe("reads/include/include :: include :: valid", () => {
 
   test("given [a related table with a read transform] should [transform the related rows]", async () => {
     deepStrictEqual(
-      await k.include("users", [{ id: 1 }], {
-        todos: { fields: ["meta"], orderBy: { id: "asc" }, limit: Infinity },
+      await k.include("users", {
+        rows: [{ id: 1 }],
+        include: {
+          todos: { fields: ["meta"], orderBy: { id: "asc" }, limit: Infinity },
+        },
       }),
       [
         {
@@ -175,12 +194,11 @@ describe("reads/include/include :: include :: valid", () => {
   test("given [a label] should [name the call, the label and the include on each query]", async () => {
     deepStrictEqual(
       await findQueryContexts(k.db, () =>
-        k.include(
-          "users",
-          [{ id: 1 }],
-          { todos: { fields: ["id"], limit: 1 } },
-          { label: "user/show|todos" }
-        )
+        k.include("users", {
+          rows: [{ id: 1 }],
+          include: { todos: { fields: ["id"], limit: 1 } },
+          label: "user/show|todos",
+        })
       ),
       [
         {
@@ -199,7 +217,10 @@ describe("reads/include/include :: include :: edge", () => {
     const todos = await k.db("todos").select("owner_id", "meta").where("id", 4)
 
     deepStrictEqual(
-      await k.include("todos", todos, { owner: { fields: ["name"] } }),
+      await k.include("todos", {
+        rows: todos,
+        include: { owner: { fields: ["name"] } },
+      }),
       todos.map(todo => ({ ...todo, owner: { name: "Grace" } }))
     )
   })
@@ -210,8 +231,11 @@ describe("reads/include/include :: include :: edge", () => {
     }
 
     deepStrictEqual(
-      await k.include("todos", [new Row()], {
-        comments: { fields: ["body"], limit: 10 },
+      await k.include("todos", {
+        rows: [new Row()],
+        include: {
+          comments: { fields: ["body"], limit: 10 },
+        },
       }),
       [{ id: 3, comments: [{ body: "Say hi" }] }]
     )
@@ -219,8 +243,11 @@ describe("reads/include/include :: include :: edge", () => {
 
   test("given [no rows] should [return an empty array]", async () => {
     deepStrictEqual(
-      await k.include("todos", [], {
-        comments: { fields: ["id"], limit: 10 },
+      await k.include("todos", {
+        rows: [],
+        include: {
+          comments: { fields: ["id"], limit: 10 },
+        },
       }),
       []
     )
@@ -229,19 +256,28 @@ describe("reads/include/include :: include :: edge", () => {
 
 describe("reads/include/include :: include :: invalid", () => {
   test("given [an include other than an object] should [throw a KValidationError naming the type it got]", async () => {
-    await rejects(k.include("todos", [{ id: 1, owner_id: 1 }], null as never), {
-      name: "KValidationError",
-      message:
-        "@asd14/k/include: the include of 'todos' must be an object, got Null",
-    })
+    await rejects(
+      k.include("todos", {
+        rows: [{ id: 1, owner_id: 1 }],
+        include: null as never,
+      }),
+      {
+        name: "KValidationError",
+        message:
+          "@asd14/k/include: the include of 'todos' must be an object, got Null",
+      }
+    )
   })
 
   test("given [rows without the column a relation links by] should [throw a KValidationError naming the column and the row]", async () => {
     const todos = await k.db("todos").select("title").where("id", 1)
 
     await rejects(
-      // @ts-expect-error Rows without `id`
-      k.include("todos", todos, { comments: { fields: ["body"], limit: 10 } }),
+      k.include("todos", {
+        // @ts-expect-error Rows without `id`
+        rows: todos,
+        include: { comments: { fields: ["body"], limit: 10 } },
+      }),
       {
         name: "KValidationError",
         message:
@@ -252,12 +288,11 @@ describe("reads/include/include :: include :: invalid", () => {
 
   test("given [a row that links by a value no query takes] should [throw a KValidationError naming the column, not a where]", async () => {
     await rejects(
-      k.include(
-        "todos",
+      k.include("todos", {
         // @ts-expect-error An id from outside the types
-        [{ id: 1 }, { id: { gt: 1 } }],
-        { comments: { fields: ["body"], limit: 10 } }
-      ),
+        rows: [{ id: 1 }, { id: { gt: 1 } }],
+        include: { comments: { fields: ["body"], limit: 10 } },
+      }),
       {
         name: "KValidationError",
         message:
@@ -268,9 +303,12 @@ describe("reads/include/include :: include :: invalid", () => {
 
   test("given [a relation the model lacks] should [throw a KValidationError naming the relations it has]", async () => {
     await rejects(
-      k.include("users", [{ id: 1 }], {
-        // @ts-expect-error A relation from outside the types
-        comments: { fields: ["id"], limit: 1 },
+      k.include("users", {
+        rows: [{ id: 1 }],
+        include: {
+          // @ts-expect-error A relation from outside the types
+          comments: { fields: ["id"], limit: 1 },
+        },
       }),
       {
         name: "KValidationError",
@@ -278,9 +316,12 @@ describe("reads/include/include :: include :: invalid", () => {
       }
     )
     await rejects(
-      k.include("tags", [{ slug: "bug" }], {
-        // @ts-expect-error A relation from outside the types
-        comments: { fields: ["id"], limit: 1 },
+      k.include("tags", {
+        rows: [{ slug: "bug" }],
+        include: {
+          // @ts-expect-error A relation from outside the types
+          comments: { fields: ["id"], limit: 1 },
+        },
       }),
       {
         name: "KValidationError",
@@ -291,15 +332,21 @@ describe("reads/include/include :: include :: invalid", () => {
 
   test("given [an include without fields] should [throw a KValidationError naming what it got]", async () => {
     await rejects(
-      // @ts-expect-error An include from outside the types
-      k.include("users", [{ id: 1 }], { todos: { limit: 1 } }),
+      k.include("users", {
+        rows: [{ id: 1 }],
+        // @ts-expect-error An include from outside the types
+        include: { todos: { limit: 1 } },
+      }),
       { name: "KValidationError", message: /fields of .*, got Undefined$/ }
     )
   })
 
   test("given [an include with a limit that is not a count] should [throw a KValidationError]", async () => {
     await rejects(
-      k.include("users", [{ id: 1 }], { todos: { fields: ["id"], limit: -1 } }),
+      k.include("users", {
+        rows: [{ id: 1 }],
+        include: { todos: { fields: ["id"], limit: -1 } },
+      }),
       KValidationError
     )
   })

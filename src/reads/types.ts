@@ -100,14 +100,22 @@ type Result<M extends Models, T extends TableName, O> = Simplify<
   Pick<Selectable<T>, FieldsOf<O> & keyof Selectable<T>> & IncludedOf<M, T, O>
 >
 
-/** The columns of `T` that the relations in `I` link by */
-type LinkKeysOf<M extends Models, T extends TableName, I> = {
-  [A in keyof I & keyof RelationsOf<M, T>]: RelationsOf<M, T>[A] extends {
-    on: readonly [infer S, ...unknown[]]
-  }
-    ? S & keyof Selectable<T>
-    : never
-}[keyof I & keyof RelationsOf<M, T>]
+/**
+ * The columns of `T` that the relations in `I` link by. `never` on a typo in
+ * `I`, so TypeScript reports the typo, not the rows. Also `never` on an `I`
+ * typed `Include`, so only the runtime checks its rows
+ */
+type LinkKeysOf<M extends Models, T extends TableName, I> = [
+  Include<M, T>,
+] extends [I]
+  ? never
+  : {
+      [A in keyof I & keyof RelationsOf<M, T>]: RelationsOf<M, T>[A] extends {
+        on: readonly [infer S, ...unknown[]]
+      }
+        ? S & keyof Selectable<T>
+        : never
+    }[keyof I & keyof RelationsOf<M, T>]
 
 /**
  * Turn each key an include's options do not know into `never`, at every

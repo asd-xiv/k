@@ -11,8 +11,11 @@ const findTodosByTitle = async (k: AppK, { text }: { text: string }) => {
     .select("id", "title")
     .where("title", "like", `%${text}%`)
 
-  return k.include("todos", todos, {
-    comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+  return k.include("todos", {
+    rows: todos,
+    include: {
+      comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+    },
   })
 }
 

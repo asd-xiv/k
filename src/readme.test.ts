@@ -433,8 +433,11 @@ describe("README :: How to :: valid", () => {
       .where("title", "like", "%bug%")
 
     deepStrictEqual(
-      await k.include("todos", rows, {
-        comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+      await k.include("todos", {
+        rows,
+        include: {
+          comments: { fields: ["body"], orderBy: { id: "asc" }, limit: 1 },
+        },
       }),
       [{ id: 4, title: "Fix bug", comments: [{ body: "Which bug?" }] }]
     )

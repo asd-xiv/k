@@ -218,8 +218,9 @@ const newestComments = await k
   .orderBy("newest.created_at", "desc")
   .select("newest.todo_id", "newest.author_id", "newest.body")
 
-const comments = await k.include("comments", newestComments, {
-  author: { fields: ["name"] },
+const comments = await k.include("comments", {
+  rows: newestComments,
+  include: { author: { fields: ["name"] } },
 })
 // => [
 //   { todo_id: 4, author_id: 3, body: "Fixed it", author: { name: "Linus" } },

@@ -19,9 +19,19 @@ const buildInclude =
     R extends Pick<Selectable<T>, LinkKeysOf<M, T, I>>,
   >(
     table: T,
-    rows: readonly R[],
-    include: I & CheckInclude<M, T, I>,
-    { label }: CallOptions = {}
+    {
+      rows,
+      include,
+      label,
+    }: CallOptions & {
+      /**
+       * The rows to add relations to, as any knex query read them. Each needs the
+       * column a relation links by, eg. `id` for `comments`
+       */
+      rows: readonly R[]
+      /** The relations to read for each row, by name */
+      include: I & CheckInclude<M, T, I>
+    }
   ): Promise<Simplify<R & IncludedOf<M, T, { include: I }>>[]> => {
     if (!isPlainObject(include)) {
       throw new KValidationError(
