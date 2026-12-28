@@ -41,16 +41,12 @@ describe("reads/get-one/get-one :: getOne :: valid", () => {
 
 describe("reads/get-one/get-one :: getOne :: edge", () => {
   test("given [no where, and a table without rows] should [throw a KNotFoundError naming the where {}]", async () => {
-    const empty = await buildTestK({ isSeeded: false })
+    await k.db("comment_tags").delete()
 
-    try {
-      await rejects(empty.getOne("todos", { fields: ["id"] }), {
-        name: "KNotFoundError",
-        message: /matches the where \{\}$/,
-      })
-    } finally {
-      await empty.db.destroy()
-    }
+    await rejects(k.getOne("comment_tags", { fields: ["tag_slug"] }), {
+      name: "KNotFoundError",
+      message: /matches the where \{\}$/,
+    })
   })
 })
 

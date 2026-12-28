@@ -1,9 +1,10 @@
-import { deepStrictEqual } from "node:assert"
+import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { KInstance } from "#self/build-k.ts"
+import { KValidationError } from "#self/k-error.ts"
 
 let k: KInstance<TestModels>
 
@@ -35,5 +36,16 @@ describe("writes/create/create :: create :: valid", () => {
       ),
       [{ fn: "create", table: "users", label: "signup" }]
     )
+  })
+})
+
+describe("writes/create/create :: create :: invalid", () => {
+  test("given [empty fields] should [throw a KValidationError, and insert no row]", async () => {
+    await rejects(
+      // @ts-expect-error Fields from outside the types
+      k.create("tags", { data: { slug: "todo", name: "Todo" }, fields: [] }),
+      KValidationError
+    )
+    strictEqual(await k.count("tags"), 0)
   })
 })

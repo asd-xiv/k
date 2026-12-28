@@ -5,7 +5,7 @@ import type { Knex } from "knex"
 
 import { runBatches } from "./run-batches.ts"
 import { buildTestK } from "#self/_test-utils/setup.ts"
-import { KValidationError } from "#self/k-error.ts"
+import { KError } from "#self/k-error.ts"
 import { queryRows } from "#self/utils/query-rows.ts"
 
 const CALL = { fn: "createMany", table: "users" }
@@ -83,7 +83,8 @@ describe("writes/utils/run-batches :: runBatches :: valid", () => {
         { ...CALL, batch: { size: 1 } },
         insertUsers
       ),
-      (error: unknown) => !(error instanceof KValidationError)
+      (error: unknown) =>
+        error instanceof Error && "code" in error && !(error instanceof KError)
     )
 
     deepStrictEqual(await findNames(), ["a"])

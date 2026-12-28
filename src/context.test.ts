@@ -220,6 +220,19 @@ describe("context :: toRuntimeModels :: invalid", () => {
     )
   })
 
+  test("given [transforms that return undefined or an array] should [throw a KValidationError naming the table]", () => {
+    for (const columns of [undefined, []]) {
+      throws(
+        () =>
+          toRuntimeModels({
+            dialect: sqlite3,
+            models: [{ table: "todos", transforms: () => columns }],
+          }),
+        { name: "KValidationError", message: /transforms of 'todos' must be/ }
+      )
+    }
+  })
+
   test("given [a transform without a read or a write function] should [throw a KValidationError naming the column]", () => {
     for (const transform of [JSON.parse, {}, { read: "JSON.parse" }]) {
       throws(

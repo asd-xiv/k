@@ -134,19 +134,6 @@ describe("reads/utils/run-read-plan :: toRow :: edge", () => {
       { title: "Ship", owner: null }
     )
   })
-
-  test("given [a link column read as a number] should [find the related rows under its string form]", () => {
-    deepStrictEqual(
-      toRow(todo, { title: "Ship", id: 1 }, [
-        {
-          include: comments,
-          rowsByLink: new Map([["1", [{ body: "a", klink: 1 }]]]),
-          includeReads: [],
-        },
-      ]),
-      { title: "Ship", comments: [{ body: "a" }] }
-    )
-  })
 })
 
 describe("reads/utils/run-read-plan :: runIncludePlans :: edge", () => {
@@ -166,6 +153,7 @@ describe("reads/utils/run-read-plan :: runIncludePlans :: edge", () => {
       { id: 2, hash: Buffer.from([0x81]) },
     ]
 
+    await db.schema.dropTableIfExists("k_files")
     await db.schema.createTable("k_files", table => {
       table.integer("id")
       table.binary("hash")

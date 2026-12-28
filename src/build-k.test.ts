@@ -37,11 +37,16 @@ describe("build-k :: buildK :: invalid", () => {
 // If k ignored a wrong `where`, the query would match every row, so test each
 // function that takes one
 describe("build-k :: where :: invalid", () => {
-  test("given [a where that is not an object, or a column without an operator] should [throw a KValidationError in each function, and write nothing]", async () => {
+  test("given [a where that is not an object, or a column set to undefined or to no operator] should [throw a KValidationError in each function, and write nothing]", async () => {
     const fields = ["slug"] as const
     const data = { name: "All" }
 
-    for (const input of [null, () => ({ slug: "bug" }), { slug: {} }]) {
+    for (const input of [
+      null,
+      () => ({ slug: "bug" }),
+      { slug: {} },
+      { slug: undefined },
+    ]) {
       const where = input as never
 
       for (const call of [
@@ -140,8 +145,10 @@ describe("build-k :: transaction :: valid", () => {
       await rejects(
         trx.transaction(async nested => {
           await nested.deleteOne("tags", { where: { slug: "idea" } })
+          strictEqual(await nested.count("tags"), 3)
           throw new Error("Undo the delete")
-        })
+        }),
+        { message: "Undo the delete" }
       )
     })
 
@@ -171,8 +178,10 @@ describe("build-k :: transaction :: valid", () => {
     await rejects(
       k.transaction(async trx => {
         await trx.db("tags").insert({ slug: "todo", name: "Todo" })
+        strictEqual(await trx.count("tags"), 4)
         throw new Error("Undo the insert")
-      })
+      }),
+      { message: "Undo the insert" }
     )
     deepStrictEqual(await findTagSlugs(), ["bug", "idea", "question"])
   })

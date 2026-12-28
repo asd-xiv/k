@@ -189,6 +189,44 @@ describe("utils/apply-where :: applyWhere :: valid", () => {
       [{ id: 5 }]
     )
   })
+
+  test("given [a Date, a boolean, a bigint or a Buffer] should [match the rows that have it]", async () => {
+    const at = new Date("2026-01-02")
+    const bytes = Buffer.from([0x81])
+
+    await context.db.schema.dropTableIfExists("k_values")
+    await context.db.schema.createTable("k_values", table => {
+      table.integer("id")
+      table.timestamp("at")
+      table.boolean("is_on")
+      table.bigInteger("size")
+      table.binary("bytes")
+    })
+
+    try {
+      await context.db("k_values").insert([
+        {
+          id: 1,
+          at: new Date("2026-01-01"),
+          is_on: false,
+          size: 1n,
+          bytes: Buffer.from([0x80]),
+        },
+        { id: 2, at, is_on: true, size: 2n, bytes },
+      ])
+
+      for (const where of [
+        { at: { gte: at } },
+        { is_on: true },
+        { size: 2n },
+        { bytes },
+      ]) {
+        deepStrictEqual(await matchIds("k_values", where), [2])
+      }
+    } finally {
+      await context.db.schema.dropTable("k_values")
+    }
+  })
 })
 
 describe("utils/apply-where :: applyWhere :: edge", () => {

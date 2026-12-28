@@ -35,4 +35,15 @@ describe("writes/create/create :: create :: invalid", () => {
       await k.db.raw("drop function k_skip() cascade")
     }
   })
+
+  test("given [an email the table has] should [throw the error of the driver]", async () => {
+    const create = () =>
+      k.create("users", {
+        data: { name: "Ada", email: "ada@example.com" },
+        fields: ["id"],
+      })
+
+    await create()
+    await rejects(create, { code: "23505" })
+  })
 })

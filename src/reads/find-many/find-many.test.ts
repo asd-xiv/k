@@ -1,4 +1,4 @@
-import { deepStrictEqual, rejects } from "node:assert"
+import { deepStrictEqual } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
@@ -9,7 +9,6 @@ import {
 } from "#self/_test-utils/setup.ts"
 import { buildK } from "#self/build-k.ts"
 import type { KInstance } from "#self/build-k.ts"
-import { KValidationError } from "#self/k-error.ts"
 
 let k: KInstance<TestModels>
 
@@ -102,6 +101,17 @@ describe("reads/find-many/find-many :: findMany :: edge", () => {
     )
   })
 
+  test("given [a limit of 0, or of Infinity with an offset] should [read no row, or each row after the offset]", async () => {
+    const findIds = (page: { limit: number; offset?: number }) =>
+      k.findMany("todos", { fields: ["id"], orderBy: { id: "asc" }, ...page })
+
+    deepStrictEqual(await findIds({ limit: 0 }), [])
+    deepStrictEqual(await findIds({ limit: Infinity, offset: 3 }), [
+      { id: 4 },
+      { id: 5 },
+    ])
+  })
+
   test("given [a knex config that renames the columns to camelCase] should [read the renamed columns, and find the related rows]", async () => {
     const db = buildKnex({
       wrapIdentifier: (value, wrap) => wrap(toSnakeCase(value)),
@@ -159,14 +169,5 @@ describe("reads/find-many/find-many :: findMany :: edge", () => {
       await db.schema.dropTableIfExists("k_notes")
       await db.destroy()
     }
-  })
-})
-
-describe("reads/find-many/find-many :: findMany :: invalid", () => {
-  test("given [a limit that is not a count] should [throw a KValidationError]", async () => {
-    await rejects(
-      k.findMany("users", { fields: ["id"], limit: -1 }),
-      KValidationError
-    )
   })
 })

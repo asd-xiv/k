@@ -1,9 +1,10 @@
-import { deepStrictEqual, rejects } from "node:assert"
+import { deepStrictEqual, rejects, strictEqual } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import type { TestModels } from "#self/_test-utils/models.ts"
 import { buildTestK, findQueryContexts } from "#self/_test-utils/setup.ts"
 import type { KInstance } from "#self/build-k.ts"
+import { KValidationError } from "#self/k-error.ts"
 
 let k: KInstance<TestModels>
 
@@ -50,5 +51,15 @@ describe("writes/delete-one/delete-one :: deleteOne :: invalid", () => {
       name: "KNotFoundError",
       message: "@asd14/k/deleteOne: no 'tags' row has slug '6162'",
     })
+  })
+
+  test("given [an id that cannot name one row] should [throw a KValidationError, and delete no row]", async () => {
+    const count = await k.count("tags")
+
+    for (const slug of [{ not: "x" }, ["bug", "question"], null, undefined]) {
+      // @ts-expect-error An id from outside the types
+      await rejects(k.deleteOne("tags", { where: { slug } }), KValidationError)
+    }
+    strictEqual(await k.count("tags"), count)
   })
 })

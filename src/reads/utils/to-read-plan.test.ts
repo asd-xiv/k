@@ -1,4 +1,4 @@
-import { deepStrictEqual, doesNotThrow, throws } from "node:assert"
+import { deepStrictEqual, throws } from "node:assert"
 import { after, before, describe, test } from "node:test"
 
 import { toReadPlan } from "./to-read-plan.ts"
@@ -81,42 +81,6 @@ describe("reads/utils/to-read-plan :: toReadPlan :: valid", () => {
   })
 })
 
-describe("reads/utils/to-read-plan :: toReadPlan :: edge", () => {
-  test("given [a one include with a limit of 0] should [read every related row, since a one include has no page]", () => {
-    const plan = toReadPlan(
-      context,
-      "todos",
-      {
-        fields: ["id"],
-        limit: 10,
-        include: { owner: { fields: ["id"], limit: 0 } },
-      },
-      { fn: "findMany" }
-    )
-    const { sql } = plan.includes[0]?.toQuery([1]).toSQL() ?? { sql: "" }
-
-    deepStrictEqual(
-      [sql.includes("k_rank"), sql.includes("limit")],
-      [false, false]
-    )
-  })
-
-  test("given [a one include with a limit that is not a count] should [ignore it, since a one include has no page]", () => {
-    doesNotThrow(() => {
-      toReadPlan(
-        context,
-        "todos",
-        {
-          fields: ["id"],
-          limit: 10,
-          include: { owner: { fields: ["id"], limit: -1 } },
-        },
-        { fn: "findMany" }
-      )
-    })
-  })
-})
-
 // toReadPlan runs no query, so a throw from it comes before the read's first
 // query, whatever rows the tables hold
 describe("reads/utils/to-read-plan :: toReadPlan :: invalid", () => {
@@ -133,6 +97,23 @@ describe("reads/utils/to-read-plan :: toReadPlan :: invalid", () => {
         name: "KValidationError",
         message:
           "@asd14/k/findMany: 'tags' has no relation 'constructor'. It has none",
+      }
+    )
+  })
+
+  test("given [a relation the model lacks] should [throw a KValidationError naming the relations it has]", () => {
+    throws(
+      () =>
+        toReadPlan(
+          context,
+          "users",
+          { fields: ["id"], limit: 1, include: { comments: {} } },
+          { fn: "findMany" }
+        ),
+      {
+        name: "KValidationError",
+        message:
+          "@asd14/k/findMany: 'users' has no relation 'comments'. Its relations: todos",
       }
     )
   })

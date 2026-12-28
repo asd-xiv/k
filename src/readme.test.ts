@@ -71,7 +71,10 @@ describe("README :: Features :: valid", () => {
         fields: ["id"],
       })
 
-    deepStrictEqual(await write({ ownerId: 2 }), [{ id: 4 }, { id: 5 }])
+    // The database returns updated rows in any order
+    const updated = await write({ ownerId: 2 })
+
+    deepStrictEqual(updated.map(({ id }) => id).toSorted(), [4, 5])
     await rejects(write({ ownerId: undefined }), KValidationError)
     strictEqual(await k.count("todos", { where: { status: "done" } }), 3)
   })
