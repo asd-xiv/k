@@ -16,3 +16,12 @@ describe("build-k :: transaction :: valid", () => {
     ).type.toBe<number>()
   })
 })
+
+describe("build-k :: transaction :: invalid", () => {
+  test("given [a behavior other than the three] should [fail on the behavior]", () => {
+    void k.transaction(trx => trx.count("todos"), {
+      // @ts-expect-error Type '"immediat"' is not assignable to type 'TransactionBehavior | undefined'. Did you mean '"immediate"'?
+      behavior: "immediat",
+    })
+  })
+})

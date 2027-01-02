@@ -43,7 +43,7 @@ await k.deleteMany("todos", {
 | `k`, or the `trx`          | given     | k undoes that Batch, calls `onError`, and runs the next one |
 
 - `batch` does not start a transaction, see
-  [`k.transaction`](build-k.md#ktransactioncallback)
+  [`k.transaction`](build-k.md#ktransactioncallback-options)
 - On a `trx` with `onError`, each Batch runs in a savepoint
 - k waits for each callback. An error that one throws stops the write, and the
   call throws it

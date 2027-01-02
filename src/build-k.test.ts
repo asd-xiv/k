@@ -186,3 +186,20 @@ describe("build-k :: transaction :: valid", () => {
     deepStrictEqual(await findTagSlugs(), ["bug", "idea", "question"])
   })
 })
+
+describe("build-k :: transaction :: invalid", () => {
+  test("given [a behavior the database does not have] should [reject with a KValidationError, and write nothing]", async () => {
+    await rejects(
+      k.transaction(
+        trx =>
+          trx.create("tags", {
+            data: { slug: "todo", name: "Todo" },
+            fields: ["slug"],
+          }),
+        { behavior: "immediat" as never }
+      ),
+      { name: "KValidationError" }
+    )
+    deepStrictEqual(await findTagSlugs(), ["bug", "idea", "question"])
+  })
+})

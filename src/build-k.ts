@@ -5,6 +5,7 @@ import type { Knex } from "knex"
 import { toRuntimeModels } from "./context.ts"
 import type { Context, KnexInstance } from "./context.ts"
 import { getDialect } from "./dialects/index.ts"
+import type { TransactionBehavior } from "./dialects/index.ts"
 import { KValidationError } from "./k-error.ts"
 import {
   buildCount,
@@ -23,7 +24,9 @@ import type {
   IncludeFn,
 } from "./reads/index.ts"
 import type { Models } from "./types.ts"
+import { beginWith } from "./utils/begin-with.ts"
 import { formatShape } from "./utils/format-shape.ts"
+import { getBeginStatement } from "./utils/get-begin-statement.ts"
 import { guardCommit } from "./utils/guard-commit.ts"
 import {
   buildCreateMany,
@@ -90,17 +93,67 @@ type KInstance<M extends Models> = {
    * commits when the callback resolves, and rolls back when it throws. A
    * `k.transaction` inside one runs in a savepoint
    *
+   * On SQLite, `behavior: "immediate"` takes the write lock before the first
+   * read, so a second writer waits for the busy timeout, where it would fail at
+   * its first write. Past the busy timeout, the transaction rejects with
+   * `SQLITE_BUSY`, and never calls the callback
+   *
    * @throws {KError} On Postgres, when the callback catches the error of a
    *   query and resolves. Run a query that can fail in a `k.transaction` inside
    *   this one
+   * @throws {KValidationError} On a `behavior` other than the three, on
+   *   Postgres, or in a `k.transaction` inside one
    */
   // With `C extends …`, TypeScript types the callback's `k` once. With
   // `<V>(callback: (k: KInstance<M>) => Promise<V>)`, it builds the type of
   // `KInstance` again for each call. That costs eg. 11,000 more type
   // instantiations, and makes the editor lag
   readonly transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
-    callback: C
+    callback: C,
+    options?: TransactionOptions
   ) => ReturnType<C>
+}
+
+type TransactionOptions = {
+  /**
+   * How SQLite begins the transaction: `"deferred"` takes the write lock at the
+   * first write, `"immediate"` before the first read, and `"exclusive"` also
+   * keeps other connections from reading, outside WAL mode. SQLite only
+   *
+   * @default "deferred"
+   */
+  behavior?: TransactionBehavior
+}
+
+// Async, so a wrong `behavior` rejects, as a wrong option of any other function
+// of k does
+const runTransaction = async (
+  context: Context,
+  {
+    behavior,
+    callback,
+  }: {
+    behavior?: TransactionBehavior
+    callback: (trx: Knex.Transaction) => Promise<unknown>
+  }
+): Promise<unknown> => {
+  const container = async (trx: Knex.Transaction) => {
+    let queryError: unknown
+
+    trx.on("query-error", (error: unknown) => {
+      queryError ??= error
+    })
+
+    const value = await callback(trx)
+
+    if (queryError !== undefined) await guardCommit(trx, queryError)
+
+    return value
+  }
+
+  return behavior === undefined
+    ? context.db.transaction(container)
+    : beginWith(context.db, getBeginStatement(context, behavior), container)
 }
 
 /**
@@ -183,20 +236,12 @@ const buildK = <const M extends Models = readonly []>({
     // knex resolves to the value the callback resolves to, which TypeScript
     // cannot follow
     transaction: <C extends (k: KInstance<M>) => Promise<unknown>>(
-      callback: C
+      callback: C,
+      { behavior }: TransactionOptions = {}
     ) =>
-      context.db.transaction(async trx => {
-        let queryError: unknown
-
-        trx.on("query-error", (error: unknown) => {
-          queryError ??= error
-        })
-
-        const value = await callback(buildK<M>({ models, db: trx }))
-
-        if (queryError !== undefined) await guardCommit(trx, queryError)
-
-        return value
+      runTransaction(context, {
+        behavior,
+        callback: trx => callback(buildK<M>({ models, db: trx })),
       }) as ReturnType<C>,
   }
 }

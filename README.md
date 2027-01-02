@@ -606,6 +606,11 @@ const todo = await k.transaction(async trx => {
 - It rolls back when the callback throws, and rethrows the error
 - A `trx.transaction` inside one runs in a savepoint: a throw undoes only its
   own writes
+- On SQLite, `behavior: "immediate"` takes the write lock before the first read,
+  eg. `k.transaction(callback, { behavior: "immediate" })`. A second writer then
+  waits for the busy timeout, 5 seconds in better-sqlite3, where it would fail
+  at its first write. Past the busy timeout, the transaction rejects with
+  `SQLITE_BUSY`, and never calls the callback
 - `trx.db` is the knex transaction, for a query k does not write
 
 > [!WARNING]\

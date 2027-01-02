@@ -18,7 +18,7 @@
 | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
 | `findMany`, `findOne`, `getOne`, `include`, `count`, `exists`                | see [reads.md](reads.md)                                               |
 | `create`, `createMany`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany` | see [writes.md](writes.md)                                             |
-| `transaction(callback)`                                                      | see [`k.transaction`](#ktransactioncallback)                           |
+| `transaction(callback, options)`                                             | see [`k.transaction`](#ktransactioncallback-options)                   |
 | `db`                                                                         | the knex instance, or the transaction's `trx` inside a `k.transaction` |
 
 ## Models
@@ -100,7 +100,7 @@ with `"postgresql"` for `pg` or `"sqlite3"` for `better-sqlite3`, and each
 - Neither function runs on `null` or `undefined`, so a nullable column stays SQL
   `NULL`
 
-## `k.transaction(callback)`
+## `k.transaction(callback, options)`
 
 ```ts
 const todo = await k.transaction(async trx => {
@@ -122,6 +122,16 @@ const todo = await k.transaction(async trx => {
   only its own writes
 - On Postgres, when `callback` catches a failed query and resolves, k throws a
   `KError`, with the query's error as its `cause`
+- On SQLite, `options.behavior` begins the transaction with `BEGIN DEFERRED`,
+  `BEGIN IMMEDIATE` or `BEGIN EXCLUSIVE`, for `"deferred"`, `"immediate"` or
+  `"exclusive"`, eg. `"immediate"` takes the write lock before the first read,
+  so a second writer waits for the busy timeout
+  - Without it, the transaction begins as knex begins it, with `BEGIN`
+  - When the `BEGIN` of a `behavior` fails, eg. past the busy timeout, k rejects
+    with its error, eg. `SQLITE_BUSY`, and never calls `callback`
+  - k rejects with a `KValidationError` a `behavior` that is none of the three,
+    a `behavior` on Postgres, and a `behavior` on a `trx.transaction`, which
+    runs in a savepoint
 
 ## Throws
 
